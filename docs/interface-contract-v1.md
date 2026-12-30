@@ -26,7 +26,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 * **타임스탬프**: ISO-8601 KST/UTC 오프셋 포함 (`2026-12-30T11:30:00.123+09:00`), 전 기기 NTP(`chrony`) 동기화.
 * **`event_type` Enum**: `ACCIDENT` | `NEAR_MISS` | `POTHOLE` | `LANE_DAMAGE` | `SUSPECTED_DUI` *(낙하물 탐지 제외)*
 * **DB 필수 필드 누락 0건 & 1단계 SQLite 정규화 규칙 (`STRICT` · `WAL` · FK 활성화)**:
-  * **1단계 4테이블 + 1 VIEW**: `events`(최신 상태·조작 결과, `map_x/y/yaw`, `person_count NULL=UNKNOWN`), `event_history`(타임라인·상태·경고·승인·ACK, `1:0..N`), `event_snapshots`(증빙 `jpeg BLOB` + 메타데이터, 복합 FK `1:0..1`), `downtime_logs`(감시 공백, `event_id` 선택 FK, 열린 공백 `(robot_id, reason)` 최대 1건 `UNIQUE`), `events_with_evidence` VIEW(`events` + 최신 `evidence_ref`).
+  * **1단계 5테이블 + 1 VIEW**: `operators`(담당자 로그인·세션 인증), `events`(최신 상태·조작 결과, `map_x/y/yaw`, `person_count NULL=UNKNOWN`), `event_history`(타임라인·상태·경고·승인·ACK, `1:0..N`), `event_snapshots`(증빙 `jpeg BLOB` + 메타데이터, 복합 FK `1:0..1`), `downtime_logs`(감시 공백, `event_id` 선택 FK, 열린 공백 `(robot_id, reason)` 최대 1건 `UNIQUE`), `events_with_evidence` VIEW(`events` + 최신 `evidence_ref`).
   * 로봇 페이로드에 없는 1단계 필수 필드는 **PC 3 서버가 기본값(`segment_id="POC-SEG-01"`, `risk_state="UNKNOWN"`, `evacuation_status="PENDING"`, `resolution="OPEN"`) 및 현재 FSM 상태로 자동 보완**합니다. (`2단계`: `mock_119_logs`, `road_defects`를 `event_id` FK로 확장)
 * **배터리 보호 · 충전 분기 기준 (`/battery_state`)**:
   * **`PRECHECK` (출동 전)**: 기준 미만 시 출동 금지(`IDLE`/충전 유지) 및 `downtime_logs(CHARGING)` 기록
@@ -207,6 +207,7 @@ PC 3 서버가 관제 브라우저 UI로 실시간 상태를 푸시합니다.
 
 | 엔드포인트 | 방향 | 요청 / 응답 요약 | 지연 기준 |
 | :--- | :--- | :--- | :---: |
+| `POST /api/auth/login`<br>`POST /api/auth/logout` | UI → PC 3 | 담당자 로그인(`{username, password}` → 세션/Bearer 토큰 + `operator_id`) 및 로그아웃(세션 만료 · 감사 로그) — 미인증 요청 `401/403` 차단 | 즉시 |
 | `POST /api/events/snapshot` | PC 1·2 → PC 3 | `multipart/form-data`: `image`(JPEG) + `metadata`(JSON: `event_id`, `robot_id`, `event_type`, `map_position`, `confidence`, `decision_reason`) *(※ `SUSPECTED_DUI` 시 `decision_reason`에 졸음·부주의·고장 가능성 병기 필수, 음주 확정 금지)* | DB `≤ 1.0s`<br>UI `≤ 3.0s` |
 | `POST /api/operator/{action}` | UI / CLI → PC 3 | `{action}` ∈ `start-patrol` *(순찰 시작)*, `manual-emergency` *(Fallback)*, `evacuation-confirm`, `handover`, `close`, `safe-hold`, `recover`, `map-candidate-approve` / Body: `event_id`, `operator_id`, `note` | 즉시 |
 | `GET /api/events`<br>`GET /api/events/{event_id}` | UI → PC 3 | `events_with_evidence` VIEW 기반 목록 조회 및 상세(`event_history` 타임라인 · `event_snapshots` 전체 JPEG 목록) 조회 | 조회용 |

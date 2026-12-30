@@ -86,6 +86,8 @@
 
 ## 5. 사건 · 증빙 DB 핵심 스키마 (PC 3 · SQLite `STRICT` · `WAL` · 외래키 활성화)
 
+* **`operators` (1단계 관제 담당자 인증·세션)**:
+  `operator_id` (TEXT PK), `username` (TEXT NN UNIQUE), `password_hash` (TEXT NN), `role` (TEXT NN `'OPERATOR'`), `last_login_at` (TEXT NULL), `session_token` (TEXT NULL) — 로그인(`POST /api/auth/login`)·로그아웃(`POST /api/auth/logout`) 및 수동 조작 권한 검증에 사용
 * **`events` (1단계 사건별 최신 상태·조작 결과 · ≤1.0초 저장, `ACCIDENT / NEAR_MISS`)**:
   `event_id` (TEXT PK), `segment_id` (NN `'POC-SEG-01'`), `map_version` (NN), `robot_id` (NULL), `event_type` (NN), `timestamp` (NN), `map_x` / `map_y` / `map_yaw` (REAL NULL — 전부 존재 또는 전부 NULL), `confidence` (REAL NULL), `decision_reason` (NN), `risk_state` (NN `'UNKNOWN'`), `warning_status` (NN `'UNKNOWN'`), `person_count` (INTEGER NULL — `NULL`이 `UNKNOWN`), `evacuation_status` (NN `'PENDING'`), `operator_id` (NULL), `approval_time` (NULL — 존재 시 `operator_id` 필수), `resolution` (NN `'OPEN'`)
 * **`event_history` (1단계 사건 타임라인·상태·경고·승인·ACK · `events` 1:0..N)**:
