@@ -1,0 +1,62 @@
+# === Secrets & Environment ===
+.env
+.env.*
+!.env.example
+
+# === Python ===
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# === ROS 2 Workspace Build Artifacts ===
+**/ros2_ws/build/
+**/ros2_ws/install/
+**/ros2_ws/log/
+
+# === Vision Model Weights & Large Media ===
+vision/models/*.pt
+vision/models/*.pth
+vision/models/*.onnx
+vision/models/*.engine
+vision/models/*.trt
+*.mp4
+*.avi
+*.mkv
+*.bag
+*.mcap
+
+# === Web Frontend (Node / Vite / React) ===
+node_modules/
+web/frontend/dist/
+web/frontend/.vite/
+*.local
+
+# === SQLite Runtime DB Files ===
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# === Local Personal AI Harness (Git 미추적) ===
+AGENTS.local.md
+CLAUDE.local.md
+**/AGENTS.local.md
+**/CLAUDE.local.md
+
+# === OS & IDE ===
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

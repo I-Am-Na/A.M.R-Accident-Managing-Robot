@@ -50,13 +50,14 @@
 ```mermaid
 flowchart LR
     M["01. SLAM 매핑"] --> P["02. PRECHECK"]
-    P --> PAT["03. PATROL / IDLE"]
-    PAT --> A["04. ASSESS<br/>(정상 정체 구분)"]
-    A --> E["05. EMERGENCY<br/>(R1 전방 / R2 후방)"]
-    E --> W["06. WARN<br/>(후방 경고·회피 신호)"]
-    W --> EV["07. EVAC SUPPORT<br/>(인원 확인·대피 안내)"]
-    EV --> H["08. HANDOVER<br/>(관제 수동 확인·인계)"]
-    H --> R["09. RETURN / DOCK<br/>(종료 승인 후 복귀)"]
+    P --> IDLE["03. IDLE (출동 대기)<br/>관제 [순찰 시작] 승인"]
+    IDLE --> PAT["04. PATROL / IDLE"]
+    PAT --> A["05. ASSESS<br/>(정상 정체 구분)"]
+    A --> E["06. EMERGENCY<br/>(R1 전방 / R2 후방)"]
+    E --> W["07. WARN<br/>(후방 경고·회피 신호)"]
+    W --> EV["08. EVAC SUPPORT<br/>(인원 확인·대피 안내)"]
+    EV --> H["09. HANDOVER<br/>(관제 수동 확인·인계)"]
+    H --> R["10. RETURN / DOCK<br/>(종료 승인 후 복귀)"]
 
     E -. "2단계 비상" .-> API["모의 119 API 자동 호출<br/>(선호출·후추가)"]
     PAT -. "2단계 평시" .-> PREV["음주 의심차량 판단<br/>포트홀·차선 손상 탐지"]
@@ -118,15 +119,21 @@ flowchart LR
 
 | 영역 | 1단계 (MVP) | 2단계 (확장) |
 | :--- | :--- | :--- |
-| **실시간 관제 UI** | • 공통 `map` 위 R1·R2 위치, 임무/위험 상태, 센서·통신 지연 및 경고 출력 시각화<br>• 충전·장애로 인한 감시 공백 이력 표시 | • 음주·졸음 의심차량 및 포트홀/차선 손상 **실시간 스냅샷 알림 카드**(≤3.0초)<br>• 운영 KPI(가용성 ≥95%, 중단/재개 이력) 대시보드 |
-| **수동 통제 (Human-in-the-Loop)** | • 관제 담당자 **수동 대피 확인**, **기관 인계 기록**, **수동 종료 승인**<br>• 수동 `SAFE_HOLD` 제어 | • 동적 이벤트 레이어(포트홀·차선 손상)의 **지도 변경 후보 검토 및 승인** |
+| **실시간 관제 UI · 인증** | • **담당자 로그인·로그아웃·토큰 인증**(`POST /api/auth/login|logout`) 기반 접근 제어<br>• 공통 `map` 위 R1·R2 위치, 임무/위험 상태, 센서·통신 지연 및 경고 출력 시각화<br>• 충전·장애로 인한 감시 공백 이력 표시 | • 음주·졸음 의심차량 및 포트홀/차선 손상 **실시간 스냅샷 알림 카드**(≤3.0초)<br>• 운영 KPI(가용성 ≥95%, 중단/재개 이력) 대시보드 |
+| **수동 통제 (Human-in-the-Loop)** | • 관제 담당자 **`[순찰 시작]` 출동 승인**, **수동 대피 확인**, **기관 인계 기록**, **수동 종료 승인**<br>• 수동 `SAFE_HOLD` 제어 | • 동적 이벤트 레이어(포트홀·차선 손상)의 **지도 변경 후보 검토 및 승인** |
 | **스냅샷 · DB 관리** | • `event_id` 기반 사건 전 주기 이력 및 현장 스냅샷 **≤1.0초** 저장·조회 (필수 필드 누락 0건) | • 음주·졸음 의심차량 탐지 스냅샷(추정 원인 병기) 및 포트홀·차선 결함 스냅샷(지도 오차 ≤0.30m) 중복 제거 후 DB 적재 |
 | **모의 119 연동** | *(1단계 제외 — 내부 기록만 수행)* | • 사고 확정 시 모의 119 API 자동 선호출 → 인원 확인 후 추가 전달, 중복 0건, 실패 시 재시도 및 담당자 알림 |
 
-### 사건 · 증빙 DB 핵심 스키마
+### 사건 · 증빙 DB 핵심 스키마 (SQLite `STRICT` · `WAL` · 외래키 활성화)
 
-* **1단계 공통 필드**: `event_id`, `segment_id`, `map_version`, `robot_id`, `event_type`, `timestamp`, `map_position`, `confidence`, `evidence_ref` *(스냅샷 파일 경로/URL)*, `decision_reason`, `risk_state`, `warning_status`, `person_count/unknown`, `evacuation_status`, `operator_id`, `approval_time`, `resolution`
-* **2단계 추가 필드 (모의 119 API)**: `report_status`, `report_payload`, `call_timestamp`, `retry_count`, `mock_receipt`
+* **1단계 5테이블 + 1 VIEW**:
+  * `operators`: 담당자 계정·권한·세션 토큰 (`operator_id`, `username`, `password_hash`, `role`, `last_login_at`)
+  * `events`: 사건별 최신 상태·조작 결과 (`event_id`, `segment_id`, `map_version`, `robot_id`, `event_type`, `timestamp`, `map_x/y/yaw`, `confidence`, `decision_reason`, `risk_state`, `warning_status`, `person_count[NULL=UNKNOWN]`, `evacuation_status`, `operator_id`, `approval_time`, `resolution`)
+  * `event_history` (`1:0..N`): 사건 타임라인·상태·경고·승인·ACK (`history_id`, `event_id`, `entry_type`, `timestamp`, `received_at`, `robot_id`, `operator_id`, `payload_json`)
+  * `event_snapshots` (`1:0..1`): 증빙 JPEG 바이너리 직접 저장 (`snapshot_id`, `event_id`, `history_id`, `map_x/y/yaw`, `confidence`, `decision_reason`, `evidence_ref`, `jpeg BLOB`)
+  * `downtime_logs`: 충전·통신단절·긴급정지 감시 공백 (`log_id`, `robot_id`, `event_id[선택]`, `reason`, `start_time`, `end_time`)
+  * `events_with_evidence` (`VIEW`): `events` 전체 + 최신 스냅샷의 대표 `evidence_ref` 통합 조회
+* **2단계 확장 테이블 (`event_id` FK)**: `mock_119_logs` (모의 119 선호출·추가전달·재시도), `road_defects` (포트홀·차선 결함 후보)
 
 ---
 
@@ -186,6 +193,8 @@ flowchart LR
 * **기준 문서**:
   * [A.M.R 비즈니스 요구사항 정의서 (BRD V2.5)](docs/a-m-r-비즈니스-요구사항-정의서-brd-v2-5.md)
   * [A.M.R 시스템 요구사항 정의서 (SRD V2.5)](docs/a-m-r-시스템-요구사항-정의서-srd-v2-5.md)
+  * [파트 간 입출력 인터페이스 계약서 (Interface Contract V1.1)](docs/interface-contract-v1.md)
+  * [전체 시스템 라이프사이클 아키텍처 (draw.io)](docs/diagrams/amr_lifecycle_architecture.drawio) · [PNG 보기](docs/images/amr_lifecycle_architecture.png)
 * **업데이트 예정**:
   * [x] 세부 SW 스택 및 PC 3대 분산 통신 아키텍처·인터페이스 초안 확정
   * [ ] `BR-T13~T20` 세부 TC(테스트 케이스) 추적 매핑

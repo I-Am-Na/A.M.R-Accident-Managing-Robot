@@ -1,6 +1,6 @@
 # A.M.R 시스템 설계 문서(SDD) 및 하드웨어 기준 다이어그램 작성 가이드
 
-> **기준 문서**: [BRD V2.5](a-m-r-비즈니스-요구사항-정의서-brd-v2-5.md) · [SRD V2.5](a-m-r-시스템-요구사항-정의서-srd-v2-5.md) · [인터페이스 계약서 V1.0](interface-contract-v1.md)  
+> **기준 문서**: [BRD V2.5](a-m-r-비즈니스-요구사항-정의서-brd-v2-5.md) · [SRD V2.5](a-m-r-시스템-요구사항-정의서-srd-v2-5.md) · [인터페이스 계약서 V1.1](interface-contract-v1.md)  
 > **작성 목적**: 도슨트 로봇 SDD 예시 및 표준 SDD(1~11장) 형식에 맞춰, **하드웨어 실행 위치 기준의 상세 아키텍처 다이어그램(노드·토픽·조건 분기 포함)**과 **파트별 설계 산출물(Nav2 로직, Vision 파이프라인, DB 스키마, UI 목업)**을 각 파트가 작성하고 PM이 하나로 통합하기 위한 실전 가이드입니다.
 
 ---
@@ -58,7 +58,7 @@
 
 | 단계 (FSM State) | 담당 파트 | 필수 분기 조건 (◇) | `Yes` 분기 동작 | `No` 분기 동작 |
 | :--- | :---: | :--- | :--- | :--- |
-| **01. `PRECHECK`** | AMR | `is_docked?` / `battery ≥ 기준?` / `localization_ok?` | `undock` 후 초기 위치 정렬(≤0.15m) → `PATROL` | 출동 금지 → `SAFE_HOLD` (관제 알림) |
+| **01. `PRECHECK`** | AMR | `battery ≥ 기준?` / `관제 [순찰 시작]?` / `localization_ok?` | `IDLE` 대기 → 관제 `start_patrol` 수신 시 `/undock` · 초기 정렬(≤0.15m) → `PATROL` | 출동 보류(충전 유지) 또는 `SAFE_HOLD` (관제 알림) |
 | **02. `PATROL / IDLE`** | AMR · Vision | `비정상 정차(≤0.05m/s, 3s) 또는 차로 차단?` | `ASSESS` 진입 | 순찰/IDLE 감시 지속 *(2단계 택1 병행)* |
 | **03. `ASSESS`** | Vision · PC 3 | `정상 정체인가?` | 오탐 차단 → `PATROL / IDLE` 복귀 | **사고 확정(≤2.0s)** → `EMERGENCY` (`event_id` 발급, 2단계 평시 추론 중단) |
 | **04. `EMERGENCY`** | PC 3 · AMR | `R1 전방 / R2 후방(2.00±0.10m) 배치 완료?` | `WARN` 진입 *(2단계: 모의 119 선호출)* | Nav2 재계획 (≤20s 초과/막힘 시 `SAFE_HOLD`) |
@@ -76,16 +76,20 @@
 
 AMR 파트는 **"Nav2가 알아서 간다"**가 아니라, **실제 사용하는 Nav2 내부 노드와 커스텀 제어 노드(`.py`) 간의 연결**을 하드웨어 기준(AMR ↔ PC 1/2)으로 명시해야 합니다.
 
-#### ① 반드시 표기할 Nav2 구성 노드 (PC 1 · PC 2 공통)
+#### ① 반드시 표기할 Nav2 구성 노드 (9개 개별 노드 · PC 1 · PC 2 공통) & TurtleBot4 주요 4노드
 | Nav2 노드명 | 입력 (Subscribe / Input) | 출력 (Publish / Action) | A.M.R에서의 역할 |
 | :--- | :--- | :--- | :--- |
-| **`map_server`** | `map.pgm`, `map.yaml` | `/map` | 검수 승인된 공통 정적 점유 지도 제공 |
-| **`amcl`** | `/scan`, `/odom`, `/map`, `/initialpose` | `/amcl_pose`, TF(`map→odom`) | GPS 없는 LiDAR 기반 위치 추정 (오차 ≤0.15m, 공분산 초과 시 `UNKNOWN`) |
-| **`bt_navigator`** | `/navigate_to_pose` *(Action Goal)* | Planner/Controller 호출 | 순찰·배치·회피·복귀 Goal을 Behavior Tree로 실행 |
-| **`planner_server`** | `/map`, Global Costmap(금지구역 포함) | Global Path | 사고차·금지구역을 피하고 이격 `≥0.30m` 유지하는 전역 경로 생성 |
-| **`controller_server`** | Global Path, Local Costmap(`/scan`) | `/cmd_vel` | 실시간 장애물 회피 및 경로 추종 속도 명령 생성 |
-| **`behavior_server`** | Recovery 요청 | `/cmd_vel` (spin/wait/backup) | 경로 막힘 시 제한적 복구 *(금지구역 침입 금지)* |
 | **`lifecycle_manager`** | 노드 상태 | Nav2 노드 활성화/비활성화 | 기동 시 Nav2 스택 일괄 관리 |
+| **`map_server`** | `map.pgm`, `map.yaml` | `/map` (`OccupancyGrid`) | 검수 승인된 공통 정적 점유 지도 제공 |
+| **`amcl`** | `/scan`, `/odom`, `/map`, `/initialpose` | `/amcl_pose`, TF(`map→odom`) | GPS 없는 LiDAR 기반 위치 추정 (오차 ≤0.15m, 공분산 초과 시 `UNKNOWN`) |
+| **`bt_navigator`** | `/navigate_to_pose` *(Action Goal)* | Planner/Controller/Behavior 호출 | 순찰·배치·회피·복귀 Goal을 Behavior Tree로 실행 |
+| **`planner_server`** | `/map`, Global Costmap(금지구역 포함) | `nav_msgs/Path` | 사고차·금지구역을 피하고 이격 `≥0.30m` 유지하는 전역 경로 생성 |
+| **`controller_server`** | Global Path, Local Costmap(`/scan`) | `/cmd_vel_nav` (`Twist`) | 실시간 장애물 회피 및 경로 추종 속도 명령 생성 |
+| **`behavior_server`** | Recovery 요청 | `/cmd_vel_nav` (spin/wait) | 경로 막힘 시 제한적 복구 *(금지구역 침입 금지)* |
+| **`velocity_smoother`** | `/cmd_vel_nav` | `/cmd_vel_smoothed` (`Twist`) | 급가감속 완화 |
+| **`collision_monitor`** | `/scan`, `/cmd_vel_smoothed` | 최종 `/cmd_vel` (`Twist`) | 충돌 위험 감지 시 자동 감속·정지 후 `create3`로 출력 |
+
+* **TurtleBot4 온보드 주요 4노드**: **`create3`**(핵심 ①: `/cmd_vel`, `/odom`, `/battery_state`, `/dock_status`, `/dock`·`/undock`, `/cmd_audio`), **`turtlebot4_bringup`**(핵심 ②: `turtlebot4_node` `/hmi/display/message`·`/hmi/led` + `robot_state_publisher` TF), **`rplidar_node`**(`/scan`), **`oakd_camera`**(`/oakd/rgb/image_raw/compressed`)
 
 #### ② AMR 파트가 다이어그램에 그려야 할 커스텀 노드 예시 (`.py`)
 * `amr_bridge_node.py`: `/amcl_pose`, `/battery_state`, `/dock_status` 구독 → PC 3 `WS telemetry(0.2s)` 송신 / PC 3 명령(`dispatch_emergency`, `evade_command`, `return_dock`, `safe_hold`) 수신
@@ -107,21 +111,26 @@ AMR 파트는 **"Nav2가 알아서 간다"**가 아니라, **실제 사용하는
 
 ### 4.3 시스템 모니터링 파트 — DB 스키마 & 관제 UI 목업 작성 가이드
 
-#### ① DB 스키마 (ERD / 테이블 명세 — PC 3)
-SDD 4장(데이터 저장)에 아래 4개 테이블의 **컬럼명, 데이터 타입, PK/FK, NOT NULL 여부**를 확정해 작성합니다.
+#### ① DB 스키마 (ERD / 테이블 명세 — PC 3 · SQLite `STRICT` · `WAL` · FK 활성)
+SDD 4장(데이터 저장)에 아래 1단계 5테이블+1VIEW 및 2단계 2테이블의 **컬럼명, 데이터 타입, PK/FK, NOT NULL 여부**를 확정해 작성합니다.
 
-| 테이블명 | 구분 | 핵심 컬럼 (초안 기준 — 모니터링 파트 확정) |
+| 테이블 / 뷰명 | 구분 | 핵심 컬럼 (확정 스키마 기준) |
 | :--- | :---: | :--- |
-| **`events`** | 1단계 필수 | `event_id` (PK), `segment_id`, `map_version`, `robot_id`, `event_type`, `timestamp`, `pos_x`, `pos_y`, `pos_yaw`, `confidence`, `evidence_ref` *(스냅샷 경로)*, `decision_reason`, `risk_state`, `warning_status`, `person_count`, `is_unknown`, `evacuation_status`, `operator_id`, `approval_time`, `resolution` |
-| **`downtime_logs`** | 1단계 필수 | `log_id` (PK), `robot_id`, `reason` (`CHARGING`/`COMM_LOSS`/`SENSOR_FAULT`/`SAFE_HOLD`), `start_time`, `end_time` |
-| **`mock_119_logs`** | 2단계(점선) | `call_id` (PK), `event_id` (FK→`events`), `call_stage` (`PRE_CALL`/`UPDATE_PERSON`), `report_status`, `report_payload` (JSON), `call_timestamp`, `retry_count`, `mock_receipt` |
-| **`road_defects`** | 2단계(점선) | `defect_id` (PK), `event_id` (FK→`events`), `defect_type` (`POTHOLE`/`LANE_DAMAGE`), `pos_x`, `pos_y`, `evidence_ref`, `review_status` (`PENDING`/`APPROVED`/`REJECTED`), `operator_id`, `reviewed_at` |
+| **`operators`** | 1단계 필수 | `operator_id` (PK), `username` (UNIQUE), `password_hash`, `role`, `last_login_at`, `session_token` |
+| **`events`** | 1단계 필수 | `event_id` (PK), `segment_id` (`'POC-SEG-01'`), `map_version`, `robot_id`, `event_type`, `timestamp`, `map_x`, `map_y`, `map_yaw`, `confidence`, `decision_reason`, `risk_state`, `warning_status`, `person_count` (`NULL=UNKNOWN`), `evacuation_status`, `operator_id` (FK), `approval_time`, `resolution` |
+| **`event_history`** | 1단계 필수 | `history_id` (PK), `event_id` (FK→`events`, `1:0..N`), `entry_type`, `timestamp`, `received_at`, `robot_id`, `operator_id`, `payload_json` |
+| **`event_snapshots`** | 1단계 필수 | `snapshot_id` (PK), `(event_id, history_id)` (복합 FK→`event_history`, `1:0..1`), `robot_id`, `map_x`, `map_y`, `map_yaw`, `confidence`, `decision_reason`, `evidence_ref` (UNIQUE), `jpeg` (`BLOB`) |
+| **`downtime_logs`** | 1단계 필수 | `log_id` (PK), `robot_id`, `event_id` (선택 FK→`events`), `reason`, `start_time`, `end_time` |
+| **`events_with_evidence`** | 1단계 VIEW | `events` 전체 + 동일 `event_id` 최신 `snapshot_id`의 대표 `evidence_ref` |
+| **`mock_119_logs`** | 2단계(점선) | `call_id` (PK), `event_id` (FK→`events`), `call_stage`, `report_status`, `report_payload`, `call_timestamp`, `retry_count`, `mock_receipt` |
+| **`road_defects`** | 2단계(점선) | `defect_id` (PK), `event_id` (FK→`events`), `defect_type`, `map_position`, `evidence_ref`, `review_status`, `operator_id` |
 
-#### ② 관제 UI 간단 목업 (Wireframe) 필수 구성 5개 영역
-SDD 5장에 간단한 와이어프레임(draw.io / Figma / PPT 스케치 등)을 포함하며, 아래 5개 영역이 모두 들어가야 합니다.
+#### ② 관제 UI 간단 목업 (Wireframe) 필수 구성 영역
+SDD 5장에 간단한 와이어프레임(draw.io / Figma / PPT 스케치 등)을 포함하며, **로그인/로그아웃 인증 바**와 아래 5개 영역이 모두 들어가야 합니다.
 
 ```text
 +---------------------------------------------------------------------------------------+
+| [0. 인증 바]  담당자: op_01  [로그인 / 로그아웃]  (미인증 시 조작 버튼 잠금)          |
 | [1. 상단 상태바]  시스템 상태: [EMERGENCY]  |  R1: ● 42ms · 84%  |  R2: ● 38ms · 79%  |
 +---------------------------------------------------+-----------------------------------+
 | [2. 공통 SLAM 지도 뷰 (map.pgm + 의미 레이어)]     | [3. 실시간 영상 & 스냅샷 알림]    |
@@ -130,9 +139,9 @@ SDD 5장에 간단한 와이어프레임(draw.io / Figma / PPT 스케치 등)을
 |  • [2단계] 포트홀·의심차량 마커 표시              |  • 최근 탐지 스냅샷 카드 (≤3.0s)  |
 +---------------------------------------------------+-----------------------------------+
 | [4. Human-in-the-Loop 수동 통제 패널]                                                 |
-|  [대피 확인]   [기관 인계 기록]   [종료 승인 (복귀/Dock)]    |   [긴급 SAFE_HOLD]     |
+|  [▶ 순찰 시작]  [대피 확인]  [인계 기록]  [종료 승인]  [긴급 SAFE_HOLD]  [증빙 사진]  |
 +---------------------------------------------------------------------------------------+
-| [5. 하단 이력 탭]  [사건 로그(events)]  [공백 이력]  [2단계: 모의 119]  [2단계: 지도승인] |
+| [5. 하단 이력 탭]  [사건 타임라인]  [공백 이력]  [2단계: 모의 119]  [2단계: 지도승인] |
 +---------------------------------------------------------------------------------------+
 ```
 
@@ -147,7 +156,7 @@ SDD 5장에 간단한 와이어프레임(draw.io / Figma / PPT 스케치 등)을
 
 ### PM 통합 시 최종 검수 기준
 - [ ] 모든 파트의 다이어그램이 **5개 하드웨어 경계(`AMR 1 | PC 1 | PC 3 | PC 2 | AMR 2`)**에 맞게 정렬되는가?
-- [ ] 토픽명, WebSocket 이벤트명, FSM 상태 문자열이 [인터페이스 계약서 V1.0](interface-contract-v1.md)과 100% 일치하는가?
+- [ ] 토픽명, WebSocket 이벤트명, FSM 상태 문자열이 [인터페이스 계약서 V1.1](interface-contract-v1.md)과 100% 일치하는가?
 - [ ] 3장의 **필수 분기(◇)**가 누락 없이 `Yes / No`로 표현되었는가?
 - [ ] 1단계 MVP(실선)와 2단계 확장(점선)이 시각적으로 명확히 구분되는가?
 
@@ -155,7 +164,7 @@ SDD 5장에 간단한 와이어프레임(draw.io / Figma / PPT 스케치 등)을
 
 ## 6. 파트별 전용 AI 프롬프트 (복붙용 · 자동 통합 보장)
 
-각 파트는 공통 뼈대 파일 [amr_system_architecture_skeleton.drawio](diagrams/amr_system_architecture_skeleton.drawio)와 [interface-contract-v1.md](interface-contract-v1.md)를 AI에게 함께 첨부한 뒤, 아래 본인 파트 프롬프트를 그대로 입력해 산출물을 생성합니다.
+각 파트는 최종 기준선 파일 [amr_lifecycle_architecture.drawio](diagrams/amr_lifecycle_architecture.drawio)와 [interface-contract-v1.md](interface-contract-v1.md)를 AI에게 함께 첨부한 뒤, 아래 본인 파트 프롬프트를 그대로 입력해 산출물을 생성합니다.
 
 > **공통 원칙**: 프롬프트의 **`[LOCKED]` 경계명(토픽·WS·REST·FSM 상태명)**과 **뼈대 파일의 스윔레인 ID·구역 좌표**를 절대 변경하지 않아야 PM이 복사-붙여넣기만으로 즉시 통합할 수 있습니다.
 

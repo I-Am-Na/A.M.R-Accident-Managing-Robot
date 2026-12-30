@@ -60,7 +60,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 | PC → AMR | `/dock` *(Action)* | `irobot_create_msgs/action/Dock` | 이벤트 (완료율 `≥ 90%`) | AMR 브릿지 → Create3 |
 | PC → AMR | `/undock` *(Action)* | `irobot_create_msgs/action/Undock` | 이벤트 (`PRECHECK`) | AMR 브릿지 → Create3 |
 | PC → AMR | `/cmd_vel` | `geometry_msgs/msg/Twist` | 즉시 (`≤ 1.0s`) | Fail-Safe → Create3 (`0.0` 정지) |
-| PC → AMR | `/cmd_audio` *(또는 LED/OLED)* | `irobot_create_msgs/msg/AudioNoteVector` | 이벤트 (`≤ 3.0s` 간격) | 경고/안내 노드 → Create3 스피커/대체 LED |
+| PC → AMR | `/cmd_audio`<br>`/hmi/display/message`, `/hmi/led` | `irobot_create_msgs/msg/AudioNoteVector`<br>TurtleBot4 HMI 메시지 | 이벤트 (`≤ 3.0s` 간격) | 경고/안내 노드 → `create3` 스피커 / `turtlebot4_bringup`(`turtlebot4_node`) 화면·LED |
 
 ---
 
@@ -210,7 +210,7 @@ PC 3 서버가 관제 브라우저 UI로 실시간 상태를 푸시합니다.
 | `POST /api/auth/login`<br>`POST /api/auth/logout` | UI → PC 3 | 담당자 로그인(`{username, password}` → 세션/Bearer 토큰 + `operator_id`) 및 로그아웃(세션 만료 · 감사 로그) — 미인증 요청 `401/403` 차단 | 즉시 |
 | `POST /api/events/snapshot` | PC 1·2 → PC 3 | `multipart/form-data`: `image`(JPEG) + `metadata`(JSON: `event_id`, `robot_id`, `event_type`, `map_position`, `confidence`, `decision_reason`) *(※ `SUSPECTED_DUI` 시 `decision_reason`에 졸음·부주의·고장 가능성 병기 필수, 음주 확정 금지)* | DB `≤ 1.0s`<br>UI `≤ 3.0s` |
 | `POST /api/operator/{action}` | UI / CLI → PC 3 | `{action}` ∈ `start-patrol` *(순찰 시작)*, `manual-emergency` *(Fallback)*, `evacuation-confirm`, `handover`, `close`, `safe-hold`, `recover`, `map-candidate-approve` / Body: `event_id`, `operator_id`, `note` | 즉시 |
-| `GET /api/events`<br>`GET /api/events/{event_id}` | UI → PC 3 | `events_with_evidence` VIEW 기반 목록 조회 및 상세(`event_history` 타임라인 · `event_snapshots` 전체 JPEG 목록) 조회 | 조회용 |
+| `GET /api/events`<br>`GET /api/events/{event_id}`<br>`GET /api/snapshots/{id}` | UI → PC 3 | `events_with_evidence` VIEW 기반 목록 조회, 상세(`event_history` 타임라인 · `event_snapshots` 목록) 및 증빙 JPEG(`image/jpeg`) 조회 | 조회용 |
 | `GET /api/downtime` | UI → PC 3 | 충전·통신 단절·`SAFE_HOLD` 감시 공백 이력(`downtime_logs`) 조회 | 조회용 |
 | `GET /stream/{robot_id}` | PC 1·2 → PC 3 → UI | `multipart/x-mixed-replace` MJPEG 실시간 영상 (PC 3 프록시, 1대 선택 `[R1 / R2]`, 10fps 제한) | 실시간 |
 | `POST /mock-119/dispatch` *(2단계)* | PC 3 → 모의 119 | 사고 확정 선호출 (`event_id`, `segment_id`, `map_position`, `event_type`) | 중복 0건 |
@@ -221,7 +221,7 @@ PC 3 서버가 관제 브라우저 UI로 실시간 상태를 푸시합니다.
 
 ## 4. 파트별 작성 범위 및 통합 검수 체크리스트
 
-각 파트는 [docs/diagrams/flows/](diagrams/flows/) 또는 [amr_system_architecture_skeleton.drawio](diagrams/amr_system_architecture_skeleton.drawio)를 열어 본인 파트 영역을 작성합니다.
+각 파트는 [amr_lifecycle_architecture.drawio](diagrams/amr_lifecycle_architecture.drawio)를 기준으로 본인 파트 영역의 상세 구현을 진행합니다.
 
 | 파트 | 고정 입력 (계약) | 고정 출력 (계약) |
 | :--- | :--- | :--- |

@@ -64,12 +64,12 @@
 
 | 방향 | 토픽 / 액션명 | 메시지 / 액션 타입 | 주기 / 지연 기준 | 용도 |
 | :--- | :--- | :--- | :--- | :--- |
-| AMR → PC | `/scan`, `/odom`, `/battery_state` | `LaserScan`, `Odometry`, `BatteryState` | 10~20 Hz (BEST_EFFORT) | AMCL 위치 추정 및 저전압 감시 |
-| AMR → PC | `/oakd/rgb/image_raw/compressed` | `sensor_msgs/CompressedImage` | 10~15 Hz (640×480) | Vision 추론 · 스냅샷 캡처 · MJPEG |
-| PC 내부 | `/amcl_pose` | `geometry_msgs/PoseWithCovarianceStamped` | ≤0.2초 주기 | 공통 `map` 기준 실시간 좌표 |
-| PC → AMR | `/navigate_to_pose` *(Action)* | `nav2_msgs/action/NavigateToPose` | 이벤트 (≤20.0초 배치) | 순찰 · 전방/후방 배치 · 회피 · 복귀 |
-| PC → AMR | `/dock`, `/undock` *(Action)* | `irobot_create_msgs/action/Dock` | 이벤트 (완료율 ≥90%) | 자동 출동 및 복귀 도킹 |
-| PC → AMR | `/cmd_vel` | `geometry_msgs/Twist` | 즉시 (≤1.0초) | `SAFE_HOLD` 긴급 정지(`0.0`) |
+| AMR → PC | `/scan`, `/odom`, `/battery_state`, `/dock_status` | `LaserScan`, `Odometry`, `BatteryState`, `DockStatus` | 1~20 Hz (BEST_EFFORT) | AMCL 위치 추정 및 저전압·도킹 감시 (`rplidar_node`, `create3`) |
+| AMR → PC | `/oakd/rgb/image_raw/compressed` | `sensor_msgs/CompressedImage` | 10~15 Hz (640×480) | Vision 추론 · 스냅샷 캡처 · MJPEG (`oakd_camera`) |
+| PC 내부 | `/initialpose`, `/amcl_pose` | `geometry_msgs/PoseWithCovarianceStamped` | 초기 1회 / ≤0.2초 주기 | 초기 정렬 및 공통 `map` 기준 실시간 좌표 (`amcl`) |
+| PC → AMR | `/navigate_to_pose` *(Action)* | `nav2_msgs/action/NavigateToPose` | 이벤트 (≤20.0초 배치) | Nav2 9노드(`lifecycle_manager`·`map_server`·`amcl`·`bt_navigator`·`planner_server`·`controller_server`·`behavior_server`·`velocity_smoother`·`collision_monitor`) 주행 |
+| PC → AMR | `/dock`, `/undock` *(Action)* | `irobot_create_msgs/action/Dock`, `Undock` | 이벤트 (완료율 ≥90%) | 자동 출동 및 복귀 도킹 (`create3`) |
+| PC → AMR | `/cmd_vel`, `/cmd_audio`, `/hmi/display/message`, `/hmi/led` | `Twist`, `AudioNoteVector`, HMI 토픽 | 즉시 (≤1.0초) / ≤3.0초 | `SAFE_HOLD` 긴급 정지(`0.0`), 경고·대피 음향 및 화면·LED (`create3`, `turtlebot4_bringup`) |
 
 ### 4.2 중앙통제 연동 인터페이스 (PC 1·PC 2 ↔ PC 3)
 
@@ -77,7 +77,8 @@
 | :--- | :--- | :--- | :--- |
 | **WebSocket** | `ws://<PC3_IP>:8000/ws/robot/{robot_id}` | PC 1·2 → PC 3 | `telemetry` (0.2s 주기: `map_position`, `state`, `battery`, `latency_ms`), `incident_detected`, `evade_signal` (R2→R1 중계 **≤0.5s**), `person_count` (`0~5` / `UNKNOWN`) |
 | **WebSocket** | `ws://<PC3_IP>:8000/ws/robot/{robot_id}` | PC 3 → PC 1·2 | `start_patrol` (관제 순찰 시작), `dispatch_emergency` (배치 목표 좌표), `evade_command` (R1 회피 지시), `safe_hold` (즉시 정지), `return_dock` (종료 승인 후 복귀) |
-| **REST** | `POST /api/events/snapshot` | PC 1·2 → PC 3 | `multipart/form-data`: 스냅샷 이미지(JPEG) + JSON 메타데이터 (`event_id`, `event_type`, `map_position`, `confidence`, `decision_reason`) → DB **≤1.0s** 저장, UI **≤3.0s** 푸시 |
+| **REST** | `POST /api/auth/login`<br>`POST /api/auth/logout` | PC 3 UI → PC 3 | 담당자 로그인(`{username, password}` → 세션/Bearer 토큰) · 로그아웃 (미인증 요청 `401/403` 차단) |
+| **REST** | `POST /api/events/snapshot`<br>`GET /api/snapshots/{id}` | PC 1·2 → PC 3<br>PC 3 UI → PC 3 | `multipart/form-data`: JPEG(`event_snapshots.jpeg` BLOB 저장) + JSON 메타 → DB **≤1.0s**, UI **≤3.0s** / 증빙 JPEG 조회 |
 | **REST** | `POST /api/operator/{action}` | PC 3 UI → PC 3 | 관제 담당자 수동 통제 (`start-patrol`, `evacuation-confirm`, `handover`, `close`, `safe-hold`, `map-candidate-approve`) |
 | **HTTP Stream** | `GET /stream/{robot_id}` | PC 1·2 → PC 3 UI | `multipart/x-mixed-replace` MJPEG 실시간 영상 (1대 선택 토글 `[R1 / R2]`, 10fps 제한) |
 | **REST (2단계)** | `POST /mock-119/dispatch`<br>`PATCH /mock-119/dispatch/{event_id}` | PC 3 → 모의 119 | 사고 확정 즉시 선호출 → R1 인원 확인 후 추가 전달 (중복 0건, 실패 시 재시도·알림, 실제 119 송신 0건) |
