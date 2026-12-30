@@ -231,15 +231,21 @@ def render_drawio(in_path: Path, out_path: Path):
             draw_multiline_text(draw, (x0, y0, x1, y1), lines, font_size, bold, font_color, align="center")
 
         elif st.get("shape") == "cylinder3":
-            cap = min(14.0, h * 0.16)
-            draw.rectangle([sc(x0), sc(y0 + cap / 2), sc(x1), sc(y1 - cap / 2)], fill=fill, outline=None)
+            cap = float(st.get("size", min(18.0, h * 0.16)))
+            valign = st.get("verticalAlign", "middle")
+            # Cylinder body + bottom arc + top oval (unmistakable DB cylinder!)
             draw.ellipse([sc(x0), sc(y1 - cap), sc(x1), sc(y1)], fill=fill, outline=stroke, width=max(1, sc(sw)))
             draw.rectangle([sc(x0), sc(y0 + cap / 2), sc(x1), sc(y1 - cap / 2)], fill=fill, outline=None)
             if stroke:
                 draw.line([(sc(x0), sc(y0 + cap / 2)), (sc(x0), sc(y1 - cap / 2))], fill=stroke, width=max(1, sc(sw)))
                 draw.line([(sc(x1), sc(y0 + cap / 2)), (sc(x1), sc(y1 - cap / 2))], fill=stroke, width=max(1, sc(sw)))
-            draw.ellipse([sc(x0), sc(y0), sc(x1), sc(y0 + cap)], fill=fill, outline=stroke, width=max(1, sc(sw)))
-            draw_multiline_text(draw, (x0, y0 + cap, x1, y1 - cap / 2), lines, font_size, bold, font_color, align="center")
+            # Top oval cap with subtle shading
+            top_fill = "#E5E7EB" if h > 150 else fill
+            draw.ellipse([sc(x0), sc(y0), sc(x1), sc(y0 + cap)], fill=top_fill, outline=stroke, width=max(1, sc(sw)))
+            if valign == "top":
+                draw_multiline_text(draw, (x0, y0 + cap + 4, x1, y0 + cap + 34), lines, font_size, bold, font_color, align="center", valign="middle")
+            else:
+                draw_multiline_text(draw, (x0, y0 + cap, x1, y1 - cap / 2), lines, font_size, bold, font_color, align="center", valign="middle")
 
         elif "text" in st:
             if fill:
