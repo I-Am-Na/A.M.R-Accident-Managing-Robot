@@ -110,7 +110,7 @@ flowchart LR
 
 ![A.M.R 시스템 통신 구조도](docs/images/amr_network_architecture.png)
 
-* **도메인 격리 (PC 1 · PC 2)**: PC 1(`i7 + RTX 4070`, `DOMAIN 11 · :11811`)은 R1, PC 2(`DOMAIN 12 · :11812`)는 R2와 각각 1:1 Fast DDS Discovery Server로 연결해 멀티로봇 TF·네임스페이스 혼선을 방지합니다.
+* **도메인 격리 (PC 1 · PC 2)**: PC 1(`i7 + RTX 4070`, `DOMAIN 3 · :11811`)은 R1, PC 2(`DOMAIN 4 · :11812`)는 R2와 각각 1:1 Fast DDS Discovery Server로 연결해 멀티로봇 TF·네임스페이스 혼선을 방지합니다.
 * **중앙통제 · 관제 · DB 전담 (PC 3)**: ROS 2에 직접 연결하지 않고 **중앙통제 오케스트레이터(FastAPI/WebSocket), 관제 모니터링 UI, 사건·스냅샷 DB, 모의 119 API 서버**를 전담 실행합니다.
 * **실시간 협업 & 모니터링**: PC 1·PC 2는 PC 3 중앙 서버에 WebSocket/HTTP Client로 접속해 위치·회피 신호(≤0.5초)·스냅샷·1대 선택 영상(`[R1 / R2]`, 10fps MJPEG)을 전송하고, PC 3에서 배치·복귀·수동 승인(`대피 확인` · `종료 승인` · `SAFE_HOLD`) 명령을 내려받습니다.
 

@@ -77,8 +77,8 @@
 
 * **4계층 무(無)GPS SLAM 지도**: ① 정적 점유 지도(`map.pgm + map.yaml`) → ② 의미 지도 레이어(차로·waypoint·안전지대·금지구역 YAML/JSON) → ③ 위치 추정 계층(공통 `map` AMCL/SLAM Toolbox) → ④ 동적 이벤트 레이어(승인 전 주행 지도 자동 변경 0회).
 * **PC 3대 분산 통신 구조**:
-  * **PC 1 (`i7 + RTX 4070`, `DOMAIN 11 · :11811`)**: R1 전담 (AMCL·Nav2 + R1 GPU Vision/ViT + 스냅샷 캡처)
-  * **PC 2 (`DOMAIN 12 · :11812`)**: R2 전담 (AMCL·Nav2 + R2 경량 접근 추적 Vision + 스냅샷 캡처)
+  * **PC 1 (`i7 + RTX 4070`, `DOMAIN 3 · :11811`)**: R1 전담 (AMCL·Nav2 + R1 GPU Vision/ViT + 스냅샷 캡처)
+  * **PC 2 (`DOMAIN 4 · :11812`)**: R2 전담 (AMCL·Nav2 + R2 경량 접근 추적 Vision + 스냅샷 캡처)
   * **PC 3 (ROS 2 미연결)**: **중앙통제 오케스트레이터(FastAPI/WebSocket) · 관제 UI(1대 선택 10fps MJPEG 영상 · 스냅샷 알림) · 사건/스냅샷 DB · 모의 119 API 서버** 전담
 
 ---
