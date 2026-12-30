@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A.M.R. 관제 콘솔</title>
+<style>
+:root{color-scheme:dark;--bg:#10151b;--panel:#182028;--line:#303a44;--muted:#a9b8c7;--mint:#83e8c6;--amber:#f6c66d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#eff4f9;font:15px/1.5 system-ui,sans-serif}
+header,main{max-width:1320px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:16px}
+h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:16px}
+small,.muted{color:var(--muted)}
+.badge{color:var(--amber);border:1px solid #766139;border-radius:5px;padding:5px 10px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1.65fr 1fr;gap:16px}
+.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.heading,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.robots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.robot{border:1px solid var(--line);border-radius:8px;padding:12px}.robot strong{color:var(--mint);margin-right:6px}
+canvas{display:block;width:100%;height:auto;border-radius:8px;background:#111920;margin:14px 0 8px}
+button{font:inherit;background:#222e38;color:inherit;border:1px solid #485764;border-radius:6px;padding:7px 11px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+button:disabled{opacity:.46;cursor:default}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.actions,.tabs{display:flex;gap:8px;flex-wrap:wrap}.actions{margin-top:15px}
+.danger{border-color:#a86562;color:#ffb8b2}
+.feed{display:grid;place-items:center;min-height:160px;margin:14px 0 8px;border-radius:8px;background:repeating-linear-gradient(0deg,#121a22,#121a22 3px,#151e27 4px,#151e27 6px);color:var(--muted)}
+.timeline{list-style:none;margin:14px 0 0;padding:0}
+.timeline li{position:relative;display:grid;grid-template-columns:8ch 1fr;gap:12px;margin-left:5px;padding:0 0 14px 17px;border-left:1px solid var(--line)}
+.timeline li:last-child{border-color:transparent;padding-bottom:0}
+.timeline li::before{content:"";position:absolute;left:-4px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--mint)}
+.timeline .meta{display:block;color:var(--muted);font-size:13px}
+#evidence img{display:block;width:100%;max-width:360px;margin:8px 0;border-radius:6px}
+.timeline time{color:var(--muted);font-variant-numeric:tabular-nums}
+#event-status{color:var(--amber)}output{display:block;margin-top:12px;color:var(--mint)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}header,main{padding:16px}}
+</style>
+</head>
+<body>
+<header><div><small>A.M.R. / SYSTEM MONITORING</small><h1>관제 콘솔</h1></div><span class="badge">모의 데이터</span></header>
+<main>
+<section class="robots" aria-label="로봇 상태">
+<div class="robot"><strong>R1</strong> 전방 감독 <small>· 도메인 3</small><p id="r1">현장 감독 중</p></div>
+<div class="robot"><strong>R2</strong> 후방 경계 <small>· 도메인 4</small><p id="r2">후방 경고 중</p></div>
+</section>
+<div class="grid">
+<section class="panel"><div class="heading"><h2>공통 지도</h2><small>7.80 × 3.00 m · 모의 배치</small></div>
+<canvas id="map" width="780" height="300" role="img" aria-label="실내 트랙에 R1과 R2 및 모의 사고 위치가 표시된 지도">R1 전방, R2 후방, 중앙에 모의 사고 지점.</canvas>
+<small>R1 전방 감독 · R2 후방 경계 · 노란색 사고 지점</small></section>
+<section class="panel"><div class="heading"><h2>현장 영상</h2><div class="tabs" aria-label="영상 선택"><button data-camera="R1" aria-pressed="true">R1</button><button data-camera="R2" aria-pressed="false">R2</button></div></div>
+<div class="feed" id="feed" aria-live="polite">R1 영상 대기 · 모의 화면</div><small>선택 로봇 1대 표시</small></section>
+<section class="panel"><div class="heading"><h2 id="event-title">사건</h2><span id="event-status">대응 중</span></div>
+<p class="muted">모의 사고 감지 · 현장 인원 2명</p>
+<details id="evidence"><summary>증빙 스냅샷</summary><img id="snapshot" alt="사고 위치와 R1·R2 배치를 표시한 모의 지도 캡처"><small id="evidence-caption"></small></details>
+<div class="actions"><button id="evacuate">대피 확인</button><button id="handover" disabled>인계 기록</button><button id="close-event" disabled>종료 승인</button><button id="hold" class="danger">SAFE_HOLD</button><button id="reset">초기화</button></div>
+<output id="notice" role="status"></output></section>
+<section class="panel"><div class="heading"><h2>사건 타임라인</h2><small id="timeline-event-id"></small></div><ol class="timeline" id="history" aria-live="polite"></ol></section>
+</div>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const map = byId('map').getContext('2d');
+map.fillStyle = '#273744';
+map.beginPath();
+map.roundRect(40, 35, 700, 230, 80);
+map.fill();
+map.strokeStyle = '#8395a6';
+map.setLineDash([16, 12]);
+map.lineWidth = 3;
+map.beginPath();
+map.roundRect(72, 86, 636, 128, 55);
+map.stroke();
+map.setLineDash([]);
+map.fillStyle = '#111920';
+map.beginPath();
+map.roundRect(153, 123, 474, 54, 24);
+map.fill();
+map.font = 'bold 19px system-ui';
+map.textAlign = 'center';
+for (const [label, x, color] of [['R2', 220, '#9fc6ff'], ['사고', 405, '#f6c66d'], ['R1', 525, '#83e8c6']]) {
+  map.fillStyle = color;
+  map.beginPath();
+  map.arc(x, 211, 24, 0, Math.PI * 2);
+  map.fill();
+  map.fillStyle = '#10151b';
+  map.fillText(label, x, 218);
+}
+
+const cameraButtons = [...document.querySelectorAll('[data-camera]')];
+for (const button of cameraButtons) {
+  button.onclick = () => {
+    for (const choice of cameraButtons) choice.setAttribute('aria-pressed', String(choice === button));
+    byId('feed').textContent = button.dataset.camera + ' 영상 대기 · 모의 화면';
+  };
+}
+
+const incident = {event_id: 'AMR-DEMO-001', history: []};
+const operatorId = 'DEMO-OPERATOR';
+byId('event-title').textContent = '사건 ' + incident.event_id;
+byId('timeline-event-id').textContent = incident.event_id;
+byId('snapshot').src = byId('map').toDataURL();
+byId('evidence-caption').textContent = incident.event_id + ' · 모의 지도 캡처';
+
+const steps = ['evacuate', 'handover', 'close-event'];
+let stage = 0;
+let held = false;
+function render() {
+  steps.forEach((id, index) => { byId(id).disabled = stage !== index; });
+  byId('hold').disabled = held || stage === steps.length;
+  byId('event-status').textContent = ['대응 중', '대피 확인', '인계 완료', '종료 승인'][stage];
+  byId('r1').textContent = held ? 'SAFE_HOLD' : stage === steps.length ? '모의 복귀' : '현장 감독 중';
+  byId('r2').textContent = held ? 'SAFE_HOLD' : stage === steps.length ? '모의 복귀' : '후방 경고 중';
+}
+const timelineClock = new Intl.DateTimeFormat('ko-KR', {
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+function addTimelineEntry({type, message, occurredAt, details = '', ...metadata}) {
+  const item = {
+    event_id: incident.event_id,
+    type,
+    message,
+    timestamp: occurredAt.toISOString(),
+    ...metadata,
+  };
+  incident.history.push(item);
+  const entry = document.createElement('li');
+  const time = document.createElement('time');
+  const content = document.createElement('div');
+  time.dateTime = item.timestamp;
+  time.textContent = timelineClock.format(occurredAt);
+  const label = document.createElement('strong');
+  label.textContent = item.message;
+  content.append(label);
+  if (details) {
+    const meta = document.createElement('small');
+    meta.className = 'meta';
+    meta.textContent = details;
+    content.append(meta);
+  }
+  if (item.evidence_ref) {
+    const link = document.createElement('a');
+    link.href = item.evidence_ref;
+    link.textContent = '모의 증빙 보기';
+    link.className = 'meta';
+    link.onclick = () => { byId('evidence').open = true; };
+    content.append(link);
+  }
+  entry.append(time, content);
+  byId('history').append(entry);
+}
+function recordOperatorAction(type, message) {
+  const occurredAt = new Date();
+  addTimelineEntry({
+    type, message, occurredAt, operator_id: operatorId,
+    ...(type === 'approval' ? {approval_time: occurredAt.toISOString()} : {}),
+    details: '관제 · ' + operatorId,
+  });
+  byId('notice').textContent = message;
+}
+steps.forEach((id, index) => {
+  byId(id).onclick = () => {
+    stage += 1;
+    recordOperatorAction(
+      ['approval', 'handover', 'approval'][index],
+      ['모의 대피 확인', '모의 기관 인계 기록', '모의 종료 승인'][index],
+    );
+    render();
+  };
+});
+byId('hold').onclick = () => {
+  held = true;
+  recordOperatorAction('control', 'R1 · R2 모의 SAFE_HOLD 전환');
+  render();
+};
+byId('reset').onclick = () => location.reload();
+const demoStart = Date.now();
+addTimelineEntry({type: 'incident', message: '모의 사고 감지', occurredAt: new Date(demoStart - 5000)});
+addTimelineEntry({type: 'deployment', message: 'R1·R2 현장 배치', occurredAt: new Date(demoStart - 3000)});
+addTimelineEntry({
+  type: 'warning', message: 'R2 후방 경고 시작', occurredAt: new Date(demoStart - 1000),
+  robot_id: 'R2', warning_status: 'ACTIVE', details: 'R2 · 디스플레이 및 음향 경고',
+});
+addTimelineEntry({
+  type: 'snapshot', message: '모의 증빙 스냅샷', occurredAt: new Date(demoStart),
+  robot_id: 'R1', evidence_ref: '#evidence', details: 'R1 현장 배치 · 지도 캡처',
+});
+render();
+</script>
+</body>
+</html>
