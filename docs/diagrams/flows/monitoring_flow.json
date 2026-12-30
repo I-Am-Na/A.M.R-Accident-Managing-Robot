@@ -1,0 +1,199 @@
+{
+  "title": "[시스템 모니터링 파트 상세 플로우] PC 3 중앙통제 · 관제 UI · DB · 모의 119",
+  "subtitle": "L2 파트별 상세 설계 템플릿  |  고정 경계(좌·우 레인) 유지 후 [모니터링 작성] 영역을 실제 서버·UI·DB 구조로 채워주세요",
+  "output": "docs/images/amr_part_monitoring_flow.png",
+  "lanes": [
+    {
+      "id": "bridges",
+      "title": "PC 1·PC 2 브릿지 [고정 경계]",
+      "subtitle": "WS Client · REST · MJPEG",
+      "color": "#0F766E",
+      "bg": "#F2FBF8",
+      "header_bg": "#CCFBF1"
+    },
+    {
+      "id": "pc3_core",
+      "title": "PC 3 중앙 서버·DB [모니터링 작성]",
+      "subtitle": "FastAPI · FSM · DB · ROS 2 미연결",
+      "color": "#7C3AED",
+      "bg": "#F9F5FF",
+      "header_bg": "#EDE9FE"
+    },
+    {
+      "id": "ui_119",
+      "title": "관제 UI · 모의 119 [모니터링 작성]",
+      "subtitle": "Human-in-the-Loop · 2단계 API",
+      "color": "#B45309",
+      "bg": "#FFFDF2",
+      "header_bg": "#FEF3C7"
+    }
+  ],
+  "stages": [
+    {
+      "id": "M1",
+      "name": "01. 상태 · 영상",
+      "state": "상시 관제 (0.2s / 10fps)",
+      "height": 235,
+      "nodes": [
+        {
+          "id": "m1_br",
+          "lane": "bridges",
+          "title": "실시간 텔레메트리 · 영상",
+          "lines": [
+            "• WS telemetry (0.2s 주기)",
+            "• GET /stream/{robot_id} (10fps)",
+            "• Heartbeat 지연 >0.5s 감시 대상"
+          ]
+        },
+        {
+          "id": "m1_core",
+          "lane": "pc3_core",
+          "title": "[모니터링 작성] WS 허브 · 감시",
+          "lines": [
+            "• [작성] R1/R2 세션·Heartbeat 타임아웃",
+            "• [작성] 공통 map 좌표·상태 메모리 캐시",
+            "• [작성] 장애/충전 시 downtime_logs 기록"
+          ]
+        },
+        {
+          "id": "m1_ui",
+          "lane": "ui_119",
+          "title": "[모니터링 작성] 실시간 관제 화면",
+          "lines": [
+            "• [작성] 공통 지도 위 R1·R2 위치·상태",
+            "• [작성] 1대 선택 영상 [R1/R2] 토글",
+            "• [작성] 통신 지연·배터리·공백 이력 표시"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "m1_br",
+          "to": "m1_core",
+          "style": "ws",
+          "label": "WS telemetry (0.2s)\n+ MJPEG 프록시"
+        },
+        {
+          "from": "m1_core",
+          "to": "m1_ui",
+          "style": "ws",
+          "label": "UI Push\n상태·위치·10fps 영상"
+        }
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "02. 비상 · 중계",
+      "state": "EMERGENCY → WARN (≤0.5s)",
+      "height": 245,
+      "nodes": [
+        {
+          "id": "m2_br",
+          "lane": "bridges",
+          "title": "사고 · 회피 · 스냅샷 송수신",
+          "lines": [
+            "• 송신: incident_detected, evade_signal",
+            "• 송신: POST /api/events/snapshot",
+            "• 수신: dispatch_emergency, evade_command"
+          ]
+        },
+        {
+          "id": "m2_core",
+          "lane": "pc3_core",
+          "title": "[모니터링 작성] FSM · 선중계 · DB",
+          "lines": [
+            "• [작성] event_id 발급 · R1/R2 배치 좌표 계산",
+            "• [작성] evade_signal 선(先)중계(≤0.5s)",
+            "• [작성] events + 스냅샷 비동기 저장(≤1.0s)"
+          ],
+          "highlight": true
+        },
+        {
+          "id": "m2_ui",
+          "lane": "ui_119",
+          "title": "경보 알림 · [2단계] 모의 119",
+          "lines": [
+            "• [작성] 사고·회피 스냅샷 알림(≤3.0s)",
+            "• [2단계] POST /mock-119/dispatch 선호출",
+            "• [2단계] PATCH 인원 추가·중복 0·재시도"
+          ],
+          "dashed_note": true
+        }
+      ],
+      "edges": [
+        {
+          "from": "m2_br",
+          "to": "m2_core",
+          "style": "alert",
+          "bidirectional": true,
+          "label": "WS 이벤트/명령 (≤0.5s)\n+ REST snapshot"
+        },
+        {
+          "from": "m2_core",
+          "to": "m2_ui",
+          "style": "rest",
+          "label": "UI 알림 (≤3.0s)\n[2단계] 모의 119 REST"
+        }
+      ]
+    },
+    {
+      "id": "M3",
+      "name": "03. 수동 승인",
+      "state": "HANDOVER → RETURN",
+      "height": 240,
+      "nodes": [
+        {
+          "id": "m3_br",
+          "lane": "bridges",
+          "title": "복귀 · 정지 명령 수신",
+          "lines": [
+            "• WS return_dock 수신 (≤5.0s)",
+            "• WS safe_hold 수신 (≤1.0s 정지)",
+            "• 복귀/Dock 완료 상태 보고"
+          ]
+        },
+        {
+          "id": "m3_core",
+          "lane": "pc3_core",
+          "title": "[모니터링 작성] 승인 · 감사 로그",
+          "lines": [
+            "• [작성] POST /api/operator/{action} 처리",
+            "• [작성] operator_id, approval_time DB 기록",
+            "• [2단계] road_defects 승인 워크플로우"
+          ]
+        },
+        {
+          "id": "m3_ui",
+          "lane": "ui_119",
+          "title": "[모니터링 작성] 수동 통제 UI",
+          "lines": [
+            "• [작성] 수동 대피 확인 · 인계 · 종료 승인",
+            "• [작성] 수동 SAFE_HOLD 비상 정지 버튼",
+            "• [2단계] 포트홀 지도 변경 후보 승인·KPI"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "m3_ui",
+          "to": "m3_core",
+          "style": "rest",
+          "label": "POST /api/operator/\n{confirm,close,hold}"
+        },
+        {
+          "from": "m3_core",
+          "to": "m3_br",
+          "style": "ws",
+          "label": "WS return_dock (≤5.0s)\n/ safe_hold (≤1.0s)"
+        }
+      ]
+    }
+  ],
+  "footer_band": {
+    "title": "[모니터링 작성 필수] DB 테이블 · 스냅샷 스토리지 · 안전 격리",
+    "lines": [
+      "• 필수 테이블: events (≤1.0s 저장, 필수 필드 누락 0건) | downtime_logs | [2단계] mock_119_logs, road_defects",
+      "• 안전 격리: 실제 119/외부망 송신 0건 | 승인 전 주행 지도 자동 변경 0회 | 수동 승인 없는 종료 0회"
+    ]
+  }
+}

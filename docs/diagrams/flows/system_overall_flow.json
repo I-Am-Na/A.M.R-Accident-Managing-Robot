@@ -1,0 +1,441 @@
+{
+  "title": "A.M.R 시스템 전체 설계 플로우 (실행 주체 · 통신 규격 · 데이터 명세)",
+  "subtitle": "실행 위치별 라운딩 구분 (AMR 1 · PC 1 · PC 3 · PC 2 · AMR 2)  |  ROS 2 Jazzy (DOMAIN 3/4) · FastAPI WebSocket · REST · MJPEG",
+  "output": "docs/images/amr_system_design_flow.png",
+  "lanes": [
+    {
+      "id": "amr1",
+      "title": "AMR 1 (R1)",
+      "subtitle": "TurtleBot4 · DOMAIN 3",
+      "color": "#2563EB",
+      "bg": "#F4F8FF",
+      "header_bg": "#DBEAFE"
+    },
+    {
+      "id": "pc1",
+      "title": "PC 1 (R1 전담)",
+      "subtitle": "i7 + RTX 4070 · :11811",
+      "color": "#0F766E",
+      "bg": "#F2FBF8",
+      "header_bg": "#CCFBF1"
+    },
+    {
+      "id": "pc3",
+      "title": "PC 3 (중앙통제 · 관제)",
+      "subtitle": "FastAPI · UI · DB · ROS 2 미연결",
+      "color": "#7C3AED",
+      "bg": "#F9F5FF",
+      "header_bg": "#EDE9FE"
+    },
+    {
+      "id": "pc2",
+      "title": "PC 2 (R2 전담)",
+      "subtitle": "서브 PC · :11812",
+      "color": "#B45309",
+      "bg": "#FFFDF2",
+      "header_bg": "#FEF3C7"
+    },
+    {
+      "id": "amr2",
+      "title": "AMR 2 (R2)",
+      "subtitle": "TurtleBot4 · DOMAIN 4",
+      "color": "#EA580C",
+      "bg": "#FFF8F2",
+      "header_bg": "#FFEDD5"
+    }
+  ],
+  "stages": [
+    {
+      "id": "S1",
+      "name": "01. 순찰 · 감시",
+      "state": "PRECHECK / PATROL / IDLE",
+      "height": 245,
+      "nodes": [
+        {
+          "id": "s1_amr1",
+          "lane": "amr1",
+          "title": "센서 · 영상 발행",
+          "lines": [
+            "• /scan, /odom, /battery_state",
+            "• compressed (640×480, 10~15fps)",
+            "• Create3 순찰 구동"
+          ]
+        },
+        {
+          "id": "s1_pc1",
+          "lane": "pc1",
+          "title": "R1 AMCL · Nav2 · 평시 감시",
+          "lines": [
+            "• 공통 map 정렬(≤0.15m) · 순찰(≤35s)",
+            "• 사고 징후 상시 감시",
+            "• [2단계 택1] 포트홀/인원/음주 추론"
+          ]
+        },
+        {
+          "id": "s1_pc3",
+          "lane": "pc3",
+          "title": "관제 상태 통합 · 실시간 영상",
+          "lines": [
+            "• 공통 지도 R1·R2 위치·상태 시각화",
+            "• 1대 선택 영상 [R1/R2] (10fps)",
+            "• [2단계] 평시 탐지 내부 알림 (≤3.0s)"
+          ]
+        },
+        {
+          "id": "s1_pc2",
+          "lane": "pc2",
+          "title": "R2 AMCL · Nav2 · IDLE 감시",
+          "lines": [
+            "• 공통 map 정렬(≤0.15m) · 순찰",
+            "• IDLE 상태 2차 사고 위험 감시",
+            "• MJPEG 토글 시 송출"
+          ]
+        },
+        {
+          "id": "s1_amr2",
+          "lane": "amr2",
+          "title": "센서 · 영상 발행",
+          "lines": [
+            "• /scan, /odom, /battery_state",
+            "• compressed (640×480, 10~15fps)",
+            "• Create3 순찰 구동"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "s1_amr1",
+          "to": "s1_pc1",
+          "style": "dds_r1",
+          "label": "ROS 2 DDS (D3)\nscan·odom·cam"
+        },
+        {
+          "from": "s1_pc1",
+          "to": "s1_pc3",
+          "style": "ws",
+          "label": "WS 0.2s + MJPEG\ntelemetry(pose,bat)"
+        },
+        {
+          "from": "s1_pc2",
+          "to": "s1_pc3",
+          "style": "ws",
+          "label": "WS 0.2s + MJPEG\ntelemetry(pose,bat)"
+        },
+        {
+          "from": "s1_amr2",
+          "to": "s1_pc2",
+          "style": "dds_r2",
+          "label": "ROS 2 DDS (D4)\nscan·odom·cam"
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "02. 사고 · 배치",
+      "state": "ASSESS → EMERGENCY (≤20s)",
+      "height": 265,
+      "nodes": [
+        {
+          "id": "s2_amr1",
+          "lane": "amr1",
+          "title": "전방 감독 위치 배치",
+          "lines": [
+            "• 사고 현장 전방 안전 지점 이동",
+            "• 이격 거리 ≥0.30m 유지",
+            "• 배치 완료 피드백"
+          ]
+        },
+        {
+          "id": "s2_pc1",
+          "lane": "pc1",
+          "title": "사고 판별 · 배치 주행 제어",
+          "lines": [
+            "• 정차(≤0.05m/s, 3s)·차단 감지(오탐 0)",
+            "• 2단계 평시 추론 즉시 중단(≤2.0s)",
+            "• Nav2 전방 배치 목표 실행"
+          ]
+        },
+        {
+          "id": "s2_pc3",
+          "lane": "pc3",
+          "title": "비상 오케스트레이션 · DB 저장",
+          "lines": [
+            "• event_id 발급 · EMERGENCY 전환",
+            "• 스냅샷·사건 DB 저장 (≤1.0s)",
+            "• [2단계 점선] POST /mock-119/dispatch"
+          ],
+          "dashed_note": true
+        },
+        {
+          "id": "s2_pc2",
+          "lane": "pc2",
+          "title": "R2 후방 배치 주행 제어",
+          "lines": [
+            "• 중앙 배치 목표 좌표 수신",
+            "• 사고차 후단 2.00±0.10m 경로 생성",
+            "• Nav2 후방 배치 목표 실행"
+          ]
+        },
+        {
+          "id": "s2_amr2",
+          "lane": "amr2",
+          "title": "후방 경계 위치 배치",
+          "lines": [
+            "• 사고차 후단 2.00±0.10m 갓길 배치",
+            "• 이격 거리 ≥0.30m 유지",
+            "• 배치 완료 피드백"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "s2_pc1",
+          "to": "s2_pc3",
+          "style": "rest",
+          "y_offset": -24,
+          "label": "WS incident + REST\nPOST /events/snapshot"
+        },
+        {
+          "from": "s2_pc3",
+          "to": "s2_pc1",
+          "style": "ws",
+          "y_offset": 30,
+          "label": "WS dispatch_emergency\n(R1 전방 목표 좌표)"
+        },
+        {
+          "from": "s2_pc1",
+          "to": "s2_amr1",
+          "style": "dds_r1",
+          "label": "Action (D3)\n/navigate_to_pose"
+        },
+        {
+          "from": "s2_pc3",
+          "to": "s2_pc2",
+          "style": "ws",
+          "label": "WS dispatch_emergency\n(R2 후방 2.00m 좌표)"
+        },
+        {
+          "from": "s2_pc2",
+          "to": "s2_amr2",
+          "style": "dds_r2",
+          "label": "Action (D4)\n/navigate_to_pose"
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "03. 경고 · 회피신호",
+      "state": "WARN (회피 중계 ≤0.5s)",
+      "height": 250,
+      "nodes": [
+        {
+          "id": "s3_pc1",
+          "lane": "pc1",
+          "title": "회피 명령 수신 · 비상 집중",
+          "lines": [
+            "• evade_command 즉시 수신",
+            "• GPU 1단계 비상 인지 최우선 할당",
+            "• 인원 확인 & 회피 시퀀스 개시"
+          ]
+        },
+        {
+          "id": "s3_pc3",
+          "lane": "pc3",
+          "title": "선(先)중계 · 후(後)로깅",
+          "lines": [
+            "• evade_signal → R1 즉시 포워딩(≤0.5s)",
+            "• 비동기 DB 저장 & 관제 UI 경고",
+            "• [검토 중] WS /display/r2 시각 경보"
+          ],
+          "highlight": true
+        },
+        {
+          "id": "s3_pc2",
+          "lane": "pc2",
+          "title": "후속 접근 차량 추적 (TTC/TTE)",
+          "lines": [
+            "• 접근 차량 추적 (정밀≥85%·재현≥90%)",
+            "• TTC ≤3.0s / TTE ≤5.5s 위험 판별",
+            "• 비정상 접근 시 회피 신호 발신"
+          ]
+        },
+        {
+          "id": "s3_amr2",
+          "lane": "amr2",
+          "title": "후방 경고 출력 · 영상 송출",
+          "lines": [
+            "• 내장 스피커 음향 경고 (≤3s 간격)",
+            "• 후방 접근 차량 영상 송출",
+            "• [점선·검토중] 탑재 공기계 경보웹"
+          ],
+          "dashed_note": true
+        }
+      ],
+      "edges": [
+        {
+          "from": "s3_amr2",
+          "to": "s3_pc2",
+          "style": "dds_r2",
+          "label": "ROS 2 DDS (D4)\ncompressed / 음향명령"
+        },
+        {
+          "from": "s3_pc2",
+          "to": "s3_pc3",
+          "style": "alert",
+          "label": "WS evade_signal\n(≤0.5s) + 스냅샷"
+        },
+        {
+          "from": "s3_pc3",
+          "to": "s3_pc1",
+          "style": "alert",
+          "label": "WS evade_command\n(즉시 중계 ≤0.5s)"
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "04. 인원 · 대피",
+      "state": "EVAC SUPPORT (≤1.5s)",
+      "height": 235,
+      "nodes": [
+        {
+          "id": "s4_amr1",
+          "lane": "amr1",
+          "title": "대피 안내 · 자체 안전 회피",
+          "lines": [
+            "• 현장 전방 영상 실시간 송출",
+            "• 경로 안전 시 안전지대 대피 안내",
+            "• R1 자체 안전 회피 기동"
+          ]
+        },
+        {
+          "id": "s4_pc1",
+          "lane": "pc1",
+          "title": "GPU 인원 확인 · 경로 검증",
+          "lines": [
+            "• 인원수 확인(0~5명/UNKNOWN, ≤1.5s)",
+            "• 대피 경로 안전성 검증(미확인 차단)",
+            "• 증빙 스냅샷 캡처"
+          ]
+        },
+        {
+          "id": "s4_pc3",
+          "lane": "pc3",
+          "title": "인원·대피 상태 기록 · 추가전달",
+          "lines": [
+            "• person_count · 대피 상태 DB 저장",
+            "• 관제 UI 인원수·스냅샷 표시",
+            "• [2단계 점선] PATCH /mock-119/dispatch"
+          ],
+          "dashed_note": true
+        }
+      ],
+      "edges": [
+        {
+          "from": "s4_amr1",
+          "to": "s4_pc1",
+          "style": "dds_r1",
+          "bidirectional": true,
+          "label": "DDS (D3)\ncam ↔ 회피·안내"
+        },
+        {
+          "from": "s4_pc1",
+          "to": "s4_pc3",
+          "style": "rest",
+          "label": "WS person_count\n+ REST snapshot"
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "05. 승인 · 복귀",
+      "state": "HANDOVER → RETURN / DOCK",
+      "height": 245,
+      "nodes": [
+        {
+          "id": "s5_amr1",
+          "lane": "amr1",
+          "title": "안전 복귀 · 자동 Dock",
+          "lines": [
+            "• 안전 경로 복귀 주행",
+            "• 충전 스테이션 자동 Dock (≥90%)",
+            "• PATROL / IDLE 전환"
+          ]
+        },
+        {
+          "id": "s5_pc1",
+          "lane": "pc1",
+          "title": "R1 복귀 제어 · 평시 재개",
+          "lines": [
+            "• return_dock 명령 수신 (≤5.0s)",
+            "• Nav2 복귀 및 /dock 액션 수행",
+            "• [2단계] 종료 후 ≤5.0s 평시 재개"
+          ]
+        },
+        {
+          "id": "s5_pc3",
+          "lane": "pc3",
+          "title": "Human-in-the-Loop 수동 승인",
+          "lines": [
+            "• 수동 대피 확인 · 인계 · 종료 승인",
+            "• POST /api/operator/{action}",
+            "• 승인 전 경고 유지 · 감사 로그 마감"
+          ]
+        },
+        {
+          "id": "s5_pc2",
+          "lane": "pc2",
+          "title": "R2 경고 해제 · 복귀 제어",
+          "lines": [
+            "• return_dock 명령 수신 (≤5.0s)",
+            "• 후방 경고 종료 후 복귀 주행",
+            "• /dock 액션 수행"
+          ]
+        },
+        {
+          "id": "s5_amr2",
+          "lane": "amr2",
+          "title": "안전 복귀 · 자동 Dock",
+          "lines": [
+            "• 경고 출력 종료 및 안전 경로 복귀",
+            "• 충전 스테이션 자동 Dock (≥90%)",
+            "• PATROL / IDLE 전환"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "s5_pc3",
+          "to": "s5_pc1",
+          "style": "ws",
+          "label": "WS return_dock\n(종료 승인 ≤5.0s)"
+        },
+        {
+          "from": "s5_pc1",
+          "to": "s5_amr1",
+          "style": "dds_r1",
+          "label": "Action (D3)\n/navigate, /dock"
+        },
+        {
+          "from": "s5_pc3",
+          "to": "s5_pc2",
+          "style": "ws",
+          "label": "WS return_dock\n(종료 승인 ≤5.0s)"
+        },
+        {
+          "from": "s5_pc2",
+          "to": "s5_amr2",
+          "style": "dds_r2",
+          "label": "Action (D4)\n/navigate, /dock"
+        }
+      ]
+    }
+  ],
+  "footer_band": {
+    "title": "전 구간 예외 처리 · SAFE_HOLD (≤ 1.0초 즉시 안전 정지)",
+    "lines": [
+      "• 트리거: 통신 지연 >0.5s (Heartbeat 단절)  |  위치·센서 UNKNOWN  |  저전압(/battery_state)  |  경로 막힘  |  관제 수동 정지 (POST /api/operator/safe-hold)",
+      "• 동작: PC 3 → PC 1·2 WS safe_hold (또는 브릿지 자체 타임아웃) → PC 1·2 → AMR 1·2 /cmd_vel=0.0 즉시 정지(≤1.0s) · LED/OLED/공기계 대체 경고 · downtime_logs 기록 · 수동 복구 대기"
+    ]
+  }
+}
