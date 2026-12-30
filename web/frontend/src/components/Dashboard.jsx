@@ -8,7 +8,7 @@
  * [의존성/참고]  React, 인터페이스 계약 §3.3
  */
 
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 
 const clock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'medium',
@@ -53,7 +53,7 @@ function VideoPanel() {
 }
 
 /** 사건 패널과 타임라인이 동일한 증빙 선택을 공유합니다. */
-function CasePanels({event, events, busy, onAction, onSelect}) {
+function CasePanels({account, event, events, busy, onAction, onSelect, onDemo}) {
   const [evidence, setEvidence] = useState(null);
   const held = event?.history.some(item => item.payload.action === 'safe-hold');
   const status = !event ? '' : held ? '정지 요청 · 미확인' :
@@ -68,7 +68,7 @@ function CasePanels({event, events, busy, onAction, onSelect}) {
         {!events.length && <option value="">사건 없음</option>}
         {events.map(item => <option key={item.event_id}>{item.event_id}</option>)}
       </select>
-      {event && <p className="muted">{event.event_type}
+      {event && <p className="muted">{event.decision_reason === 'DEMO' ? '모의 사건' : event.event_type}
         {' · 현장 인원 '}{event.person_count == null ? '미확인' : event.person_count + '명'}</p>}
       {event?.evidence_ref && <div id="evidence">
         <button onClick={() => setEvidence(evidence ? null : event.evidence_ref)} aria-expanded={Boolean(evidence)}>증빙 스냅샷</button>
@@ -79,6 +79,7 @@ function CasePanels({event, events, busy, onAction, onSelect}) {
           className={action === 'safe-hold' ? 'danger' : undefined}
           disabled={busy || event?.resolution !== 'OPEN' || held || (state !== null && event.evacuation_status !== state)}
           onClick={() => onAction(action)}>{label}</button>)}
+        {account.demo && <button disabled={busy} onClick={onDemo}>모의 사건 추가</button>}
       </div>
     </section>
     <Timeline event={event} onEvidence={setEvidence} />
@@ -87,11 +88,31 @@ function CasePanels({event, events, busy, onAction, onSelect}) {
 
 /** 실제 서버에서 조회한 사건 좌표·타임라인·감시 공백을 표시합니다. */
 export function Dashboard({downtime, onStart, ...caseProps}) {
-  const {busy, event} = caseProps;
+  const {account, busy, event} = caseProps;
+  const [robotStates, setRobotStates] = useState({});
+  useEffect(() => {
+    if (!account.demo) return;
+    const url = new URL('/ws/dashboard', window.location.href);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url);
+    socket.onmessage = frame => {
+      const report = JSON.parse(frame.data);
+      if (report.type !== 'robot_state_update') return;
+      const {robot_id: robot, state} = report;
+      setRobotStates(states => states[robot] === state ? states : {...states, [robot]: state});
+    };
+    socket.onclose = () => setRobotStates({});
+    return () => {
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.close();
+    };
+  }, [account.demo]);
+  const stateLabel = {IDLE: '출동 대기', PATROL: '순찰 중', PRECHECK: '출동 전 점검', SAFE_HOLD: '안전 정지'};
   return <main id="console">
     <section className="robots" aria-label="로봇 상태">
-      <div className="robot"><strong>R1</strong> 전방 감독 <small>· 도메인 3</small><p>상태 미수신</p></div>
-      <div className="robot"><strong>R2</strong> 후방 경계 <small>· 도메인 4</small><p>상태 미수신</p></div>
+      <div className="robot"><strong>R1</strong> 전방 감독 <small>· 도메인 3</small><p>{stateLabel[robotStates.R1] || robotStates.R1 || '상태 미수신'}</p></div>
+      <div className="robot"><strong>R2</strong> 후방 경계 <small>· 도메인 4</small><p>{stateLabel[robotStates.R2] || robotStates.R2 || '상태 미수신'}</p></div>
     </section>
     <section className="panel patrol" aria-label="순찰 제어">
       <div className="heading">

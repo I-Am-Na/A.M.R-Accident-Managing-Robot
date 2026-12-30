@@ -15,14 +15,14 @@ from getpass import getpass
 import secrets
 
 from app.core.auth import password_hash
-from app.core.settings import DATABASE, valid_operator_password
+from app.core.settings import DATABASE, DEMO, valid_operator_password
 from app.db.database import connect
 
 
 def reset_password(username: str, password: str) -> bool:
     """기존 운영자만 갱신하고, 계정이 없으면 False를 반환합니다."""
-    if not valid_operator_password(password):
-        raise ValueError("비밀번호는 12~256자로 입력하세요.")
+    if not valid_operator_password(password, allow_demo_pin=DEMO):
+        raise ValueError("데모는 숫자 4자리 또는 12~256자 비밀번호를 입력하세요." if DEMO else "비밀번호는 12~256자로 입력하세요.")
     if not DATABASE.is_file():
         raise ValueError("기존 관제 DB를 찾지 못했습니다. AMR_DB 또는 실행 경로를 확인하세요.")
     salt = secrets.token_hex(16)
@@ -39,7 +39,7 @@ def main():
     parser = argparse.ArgumentParser(description="로컬 관제 운영자 비밀번호 재설정")
     parser.add_argument("username")
     args = parser.parse_args()
-    password = getpass("새 비밀번호(12자 이상): ")
+    password = getpass("새 비밀번호(데모 숫자 4자리 또는 12자 이상): " if DEMO else "새 비밀번호(12자 이상): ")
     if password != getpass("새 비밀번호 확인: "):
         parser.exit(1, "두 입력이 다릅니다. 비밀번호를 변경하지 않았습니다.\n")
     try:

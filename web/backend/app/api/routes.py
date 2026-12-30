@@ -16,12 +16,17 @@ import logging
 import secrets
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from pydantic import BaseModel, Field, ValidationError
+from starlette.concurrency import run_in_threadpool
+from typing import Literal
 
 from app.core.auth import digest, operator, password_hash
-from app.core.settings import COOKIE, SESSION_SECONDS, valid_operator_password
-from app.db.database import connect, now, record
+from app.core.settings import COOKIE, DEMO, SESSION_SECONDS, valid_operator_password
+from app.db.database import connect, now, record, seed_demo
+from app.ws.robot_test import (
+    Pose, ROBOT_TEST, ROBOTS, allow_dummy, open_incidents, push, send_robot, telemetry,
+)
 
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
@@ -41,7 +46,9 @@ class Action(BaseModel):
 @router.post("/api/auth/login")
 def login(data: Login, request: Request, response: Response):
     """계정을 확인하고 세션 쿠키를 발급합니다. 실패 시 401을 반환합니다."""
-    if not valid_operator_password(data.password):
+    # 데모 PIN은 같은 컴퓨터에서만 허용합니다.
+    local_demo = DEMO and request.client is not None and request.client.host in {"127.0.0.1", "::1"}
+    if not valid_operator_password(data.password, allow_demo_pin=local_demo):
         raise HTTPException(401, "계정 또는 비밀번호가 맞지 않습니다.")
     with connect() as db:
         row = db.execute("SELECT * FROM operators WHERE username = ?", (data.username,)).fetchone()
@@ -56,13 +63,13 @@ def login(data: Login, request: Request, response: Response):
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
                         samesite="strict", secure=request.url.scheme == "https")
     log.info("operator_login operator_id=%s", row["operator_id"])
-    return {"operator_id": row["operator_id"], "username": row["username"], "role": row["role"]}
+    return {"operator_id": row["operator_id"], "username": row["username"], "role": row["role"], "demo": DEMO}
 
 
 @router.get("/api/auth/session")
 def session(user=Depends(operator)):
-    """검증된 운영자 정보를 브라우저에 반환합니다."""
-    return user
+    """검증된 운영자와 데모 사용 여부를 브라우저에 반환합니다."""
+    return {**user, "demo": DEMO}
 
 
 @router.post("/api/auth/logout")
@@ -117,6 +124,56 @@ def event_detail(event_id: str, user=Depends(operator)):
     return {**event, "history": history, "snapshots": [dict(row) for row in snapshots]}
 
 
+class SnapshotMetadata(BaseModel):
+    """계약서 §3.3의 스냅샷 multipart JSON 필드입니다."""
+    event_id: str = Field(min_length=1, max_length=128)
+    robot_id: Literal["R1", "R2"]
+    event_type: Literal["ACCIDENT", "NEAR_MISS"]
+    map_position: Pose
+    confidence: float = Field(ge=0, le=1)
+    decision_reason: str = Field(min_length=1, max_length=512)
+
+
+def save_snapshot(data: SnapshotMetadata, jpeg: bytes):
+    """이력과 동일 사건의 JPEG를 한 트랜잭션으로 저장하고 조회 경로를 반환합니다."""
+    with connect() as db:
+        event = lookup_event(db, data.event_id)
+        if event["event_type"] != data.event_type:
+            raise HTTPException(409, "증빙과 사건 유형이 다릅니다.")
+        history_id = record(db, data.event_id, "SNAPSHOT", {"message": "더미 로봇 증빙 저장"}, robot=data.robot_id)
+        pose = data.map_position
+        snapshot_id = db.execute(
+            """INSERT INTO event_snapshots
+               (event_id, history_id, robot_id, map_x, map_y, map_yaw, confidence, decision_reason, evidence_ref, jpeg)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (data.event_id, history_id, data.robot_id, pose.x, pose.y, pose.yaw, data.confidence,
+             data.decision_reason, f"pending:{history_id}", jpeg),
+        ).lastrowid
+        evidence_ref = f"/api/snapshots/{snapshot_id}"
+        db.execute("UPDATE event_snapshots SET evidence_ref = ? WHERE snapshot_id = ?", (evidence_ref, snapshot_id))
+    return {**data.model_dump(), "snapshot_id": snapshot_id, "evidence_ref": evidence_ref}
+
+
+@router.post("/api/events/snapshot", status_code=201)
+async def upload_snapshot(request: Request, image: UploadFile = File(), metadata: str = Form()):
+    """로컬 더미 업로드를 검증하고 커밋된 증빙만 관제에 알립니다."""
+    if not allow_dummy(request):
+        raise HTTPException(403, "더미 로봇 업로드 권한이 없습니다.")
+    try:
+        data = SnapshotMetadata.model_validate_json(metadata)
+    except ValidationError as error:
+        raise HTTPException(422, "스냅샷 메타데이터가 계약과 맞지 않습니다.") from error
+    limit = 2 * 1024 * 1024
+    jpeg = await image.read(limit + 1)
+    if len(jpeg) > limit:
+        raise HTTPException(413, "사진이 2 MiB 제한을 넘습니다.")
+    if image.content_type != "image/jpeg" or not (jpeg.startswith(b"\xff\xd8") and jpeg.endswith(b"\xff\xd9")):
+        raise HTTPException(415, "JPEG 파일이 필요합니다.")
+    result = await run_in_threadpool(save_snapshot, data, jpeg)
+    await push({"type": "alert_snapshot", **result})
+    return result
+
+
 @router.get("/api/snapshots/{id}")
 def snapshot(id: int, user=Depends(operator)):
     """스냅샷 PK로 JPEG를 조회합니다. 없는 ID는 404로 처리합니다."""
@@ -145,6 +202,15 @@ def downtime(user=Depends(operator)):
     """감시 공백 기록을 시작 시각의 역순으로 조회합니다."""
     with connect() as db:
         return [dict(row) for row in db.execute("SELECT * FROM downtime_logs ORDER BY start_time DESC, log_id DESC")]
+
+
+@router.post("/api/demo/events", status_code=201)
+def new_demo(user=Depends(operator)):
+    """데모 모드에서 새 모의 사건을 만들고 사건 ID를 반환합니다."""
+    if not DEMO:
+        raise HTTPException(404)
+    with connect() as db:
+        return {"event_id": seed_demo(db)}
 
 
 ACTIONS = {
@@ -191,18 +257,44 @@ class StartPatrol(BaseModel):
 
 
 @router.post("/api/operator/start-patrol")
-def start_patrol(data: StartPatrol, user=Depends(operator)):
-    """연동 전에는 순찰 명령을 수락하지 않고 운영자에게 연결 상태를 알립니다."""
+async def start_patrol(data: StartPatrol, user=Depends(operator)):
+    """더미 R1·R2가 준비된 경우에만 순찰 시작을 전송합니다."""
     if user["operator_id"] != data.operator_id:
         raise HTTPException(403, "조작 권한을 확인하세요.")
-    raise HTTPException(409, "R1·R2 로봇 브릿지가 연결되지 않았습니다.")
+    if not ROBOT_TEST or any(robot not in telemetry for robot in ROBOTS):
+        raise HTTPException(409, "R1·R2 모두 관제 서버에 연결되어야 순찰을 시작할 수 있습니다.")
+    if not all(telemetry[robot].state == "IDLE" and telemetry[robot].localization_ok
+               and telemetry[robot].sensor_ok for robot in ROBOTS):
+        raise HTTPException(409, "R1·R2의 출동 대기 상태를 확인하세요.")
+    command = {"type": "start_patrol", "target_robot": "ALL",
+               "operator_id": user["operator_id"], "timestamp": now()}
+    sent = [robot for robot in ROBOTS if await send_robot(robot, command)]
+    if len(sent) != len(ROBOTS):
+        raise HTTPException(409, "일부 로봇에 순찰 시작을 전송하지 못했습니다. 수신 상태를 확인하세요.")
+    return {"message": "순찰 시작 전송 · 로봇 상태에서 순찰 전환을 확인하세요.", "sent_to": sent}
 
 
 @router.post("/api/operator/{action}")
-def action(action: str, data: Action, user=Depends(operator)):
-    """인증된 운영자의 수동 조작을 검증하고 SQLite에 기록합니다."""
+async def action(action: str, data: Action, user=Depends(operator)):
+    """조작을 저장하고 테스트 모드에서는 더미에게만 계약 명령을 전달합니다."""
     if user["operator_id"] != data.operator_id:
         raise HTTPException(403, "조작 권한을 확인하세요.")
+    if ROBOT_TEST and action == "recover":
+        if not all(robot in telemetry and telemetry[robot].state == "SAFE_HOLD" for robot in ROBOTS):
+            raise HTTPException(409, "더미 로봇의 정지 상태를 확인하세요.")
+        command = {"type": "recover_safe_hold", "next_state": "PRECHECK",
+                   "operator_id": user["operator_id"], "timestamp": now()}
+        sent = [robot for robot in ROBOTS if await send_robot(robot, command)]
+        return {"message": "더미 명령 전송 · 실행 결과 미확인", "sent_to": sent}
     if action not in ACTIONS and action != "safe-hold":
         raise HTTPException(404, "지원하지 않는 조작입니다.")
-    return record_action(action, data, user)
+    result = await run_in_threadpool(record_action, action, data, user)
+    if ROBOT_TEST and action in {"close", "safe-hold"}:
+        open_incidents.discard(data.event_id)
+        command = ({"type": "return_dock", "event_id": data.event_id, "operator_id": user["operator_id"]}
+                   if action == "close" else {"type": "safe_hold", "reason": "OPERATOR_MANUAL_STOP"})
+        command["timestamp"] = now()
+        sent = [robot for robot in ROBOTS if await send_robot(robot, command)]
+        if sent:
+            result = {"message": "조작 기록 · 더미 명령 전송 / 실행 결과 미확인", "sent_to": sent}
+    return result

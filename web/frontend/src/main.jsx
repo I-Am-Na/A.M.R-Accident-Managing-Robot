@@ -115,12 +115,12 @@ function App() {
     <header>
       <div><small>A.M.R. / SYSTEM MONITORING</small><h1>관제 콘솔</h1></div>
       {account && <div className="actions">
-        <span className="badge">{account.username} · 로봇 미연결</span>
+        <span className="badge">{account.username}{account.demo ? ' · 모의 운용' : ' · 로봇 미연결'}</span>
         <button disabled={busy} onClick={() => run(async () => { await api('/api/auth/logout', {}); clearSession(); })}>로그아웃</button>
       </div>}
     </header>
     {loading ? <main role="status">세션 확인 중</main> : account ? (
-      <Dashboard event={event} events={events} downtime={downtime} busy={busy}
+      <Dashboard account={account} event={event} events={events} downtime={downtime} busy={busy}
         notice={notice} onAction={sendAction}
         onStart={() => run(async () => {
           const result = await api('/api/operator/start-patrol', {
@@ -128,7 +128,8 @@ function App() {
           });
           setNotice(result.message);
         })}
-        onSelect={id => run(async () => setEvent(await api(eventUrl(id))))} />
+        onSelect={id => run(async () => setEvent(await api(eventUrl(id))))}
+        onDemo={() => run(async () => refreshEvents((await api('/api/demo/events', {})).event_id))} />
     ) : <LoginForm busy={busy} error={notice} onLogin={data => run(async () => openConsole(await api('/api/auth/login', data)))} />}
   </>;
 }

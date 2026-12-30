@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes import router
 from app.core.settings import FRONTEND
 from app.db.database import init_database
+from app.ws.robot_test import router as test_ws_router
 
 
 @asynccontextmanager
@@ -30,6 +31,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router)
+app.include_router(test_ws_router)
 app.mount("/assets", StaticFiles(directory=FRONTEND / "dist" / "assets", check_dir=False), name="frontend-assets")
 
 
