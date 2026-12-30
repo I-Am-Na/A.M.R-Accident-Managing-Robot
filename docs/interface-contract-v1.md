@@ -25,7 +25,13 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 * **좌표계**: 공통 정적 지도 `map` 기준 (`x`, `y` 단위 `m`, `yaw` 단위 `rad`). PC 1·PC 2는 동일 `map_version` 사용.
 * **타임스탬프**: ISO-8601 KST/UTC 오프셋 포함 (`2026-12-30T11:30:00.123+09:00`), 전 기기 NTP(`chrony`) 동기화.
 * **`event_type` Enum**: `ACCIDENT` | `NEAR_MISS` | `POTHOLE` | `LANE_DAMAGE` | `SUSPECTED_DUI` *(낙하물 탐지 제외)*
-* **DB 필수 필드 누락 0건 규칙**: `events` 테이블의 1단계 공통 필수 필드(`segment_id`, `map_version`, `risk_state`, `warning_status`, `evacuation_status` 등) 중 로봇 페이로드에 없는 값은 **PC 3 서버가 기본값(예: `segment_id="POC-SEG-01"`) 및 현재 FSM 상태로 자동 보완**하여 `NULL` 누락 0건을 보장합니다.
+* **DB 필수 필드 누락 0건 & 1단계 SQLite 정규화 규칙 (`STRICT` · `WAL` · FK 활성화)**:
+  * **1단계 4테이블 + 1 VIEW**: `events`(최신 상태·조작 결과, `map_x/y/yaw`, `person_count NULL=UNKNOWN`), `event_history`(타임라인·상태·경고·승인·ACK, `1:0..N`), `event_snapshots`(증빙 `jpeg BLOB` + 메타데이터, 복합 FK `1:0..1`), `downtime_logs`(감시 공백, `event_id` 선택 FK, 열린 공백 `(robot_id, reason)` 최대 1건 `UNIQUE`), `events_with_evidence` VIEW(`events` + 최신 `evidence_ref`).
+  * 로봇 페이로드에 없는 1단계 필수 필드는 **PC 3 서버가 기본값(`segment_id="POC-SEG-01"`, `risk_state="UNKNOWN"`, `evacuation_status="PENDING"`, `resolution="OPEN"`) 및 현재 FSM 상태로 자동 보완**합니다. (`2단계`: `mock_119_logs`, `road_defects`를 `event_id` FK로 확장)
+* **배터리 보호 · 충전 분기 기준 (`/battery_state`)**:
+  * **`PRECHECK` (출동 전)**: 기준 미만 시 출동 금지(`IDLE`/충전 유지) 및 `downtime_logs(CHARGING)` 기록
+  * **평시(`PATROL`) 저전압**: 순찰 중단 → 자동 복귀 및 `/dock` 충전 전환 + `downtime_logs(CHARGING)` 기록
+  * **위험 저전압(전 구간)**: 즉시 `SAFE_HOLD`(`/cmd_vel = 0.0`) + 대체 경고 + `downtime_logs(SAFE_HOLD)` 및 관제 알림
 * **지연·안전 임계치**:
   * `telemetry` 전송 주기 `≤ 0.2s`, 통신 타임아웃 `> 0.5s` 시 `SAFE_HOLD`
   * R2 → PC 3 → R1 회피 신호 중계 `≤ 0.5s` (DB 로깅보다 선중계 우선)
@@ -47,6 +53,9 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 | AMR → PC | `/oakd/stereo/image_raw` *(선택)*<br>`/oakd/camera_info` *(선택)* | `sensor_msgs/msg/Image`<br>`sensor_msgs/msg/CameraInfo` | `BEST_EFFORT`, 10~15 Hz | OAK-D → Vision Depth 거리/TTC 보정 |
 | PC 내부 | `/initialpose` | `geometry_msgs/msg/PoseWithCovarianceStamped` | 초기 1회 (`PRECHECK`) | AMR 브릿지 → AMCL 초기 정렬 |
 | PC 내부 | `/amcl_pose` | `geometry_msgs/msg/PoseWithCovarianceStamped` | `≤ 0.2s` 주기 | AMCL → PC 3 브릿지 |
+| PC 1 내부 *(Vision)* | `/robot1/vision/metric_tracks` | 커스텀/Track 메시지 *(팀 합의)* | 실시간 (10~15 Hz) | `RT-DETRv2-S` + `ByteTrack` + TF2 → 사고·인원 판정 |
+| PC 1 내부 *(Vision)* | `/robot1/vision/road_observation` | 커스텀/ROI 메시지 *(팀 합의)* | 실시간 | `road_observation_node` (승인 의미지도·차로/갓길 ROI) → 사고 판정 |
+| PC 2 내부 *(Vision)* | `/robot2/vision/metric_tracks`<br>`/robot2/vision/risk_event` | 커스텀/Track·Risk 메시지 *(팀 합의)* | 실시간 (10~15 Hz) | `RT-DETRv2-S` + `ByteTrack R2` → `rear_risk_node` (TTC/TTE) → PC 2 브릿지 |
 | PC → AMR | `/navigate_to_pose` *(Action)* | `nav2_msgs/action/NavigateToPose` | 이벤트 (`≤ 20.0s` 배치) | Nav2 클라이언트 → `bt_navigator` |
 | PC → AMR | `/dock` *(Action)* | `irobot_create_msgs/action/Dock` | 이벤트 (완료율 `≥ 90%`) | AMR 브릿지 → Create3 |
 | PC → AMR | `/undock` *(Action)* | `irobot_create_msgs/action/Undock` | 이벤트 (`PRECHECK`) | AMR 브릿지 → Create3 |
@@ -141,6 +150,16 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 
 #### ② PC 3 → PC 1·2 (중앙 명령)
 
+* **`start_patrol` (관제 UI `[순찰 시작]` 클릭 시 — `PRECHECK` 통과한 `IDLE` 로봇 출동 지시)**
+```json
+{
+  "type": "start_patrol",
+  "target_robot": "ALL",
+  "operator_id": "op_01",
+  "timestamp": "2026-12-30T11:30:05.000+09:00"
+}
+```
+
 * **`dispatch_emergency` (사고 확정 후 R1 전방 / R2 후방 `2.00±0.10m` 배치 지시)**
 ```json
 {
@@ -189,8 +208,8 @@ PC 3 서버가 관제 브라우저 UI로 실시간 상태를 푸시합니다.
 | 엔드포인트 | 방향 | 요청 / 응답 요약 | 지연 기준 |
 | :--- | :--- | :--- | :---: |
 | `POST /api/events/snapshot` | PC 1·2 → PC 3 | `multipart/form-data`: `image`(JPEG) + `metadata`(JSON: `event_id`, `robot_id`, `event_type`, `map_position`, `confidence`, `decision_reason`) *(※ `SUSPECTED_DUI` 시 `decision_reason`에 졸음·부주의·고장 가능성 병기 필수, 음주 확정 금지)* | DB `≤ 1.0s`<br>UI `≤ 3.0s` |
-| `POST /api/operator/{action}` | UI / CLI → PC 3 | `{action}` ∈ `manual-emergency` *(Fallback)*, `evacuation-confirm`, `handover`, `close`, `safe-hold`, `recover`, `map-candidate-approve` / Body: `event_id`, `operator_id`, `note` | 즉시 |
-| `GET /api/events`<br>`GET /api/events/{event_id}` | UI → PC 3 | 사건 전 주기 이력 및 스냅샷(`evidence_ref`) 목록·상세 조회 | 조회용 |
+| `POST /api/operator/{action}` | UI / CLI → PC 3 | `{action}` ∈ `start-patrol` *(순찰 시작)*, `manual-emergency` *(Fallback)*, `evacuation-confirm`, `handover`, `close`, `safe-hold`, `recover`, `map-candidate-approve` / Body: `event_id`, `operator_id`, `note` | 즉시 |
+| `GET /api/events`<br>`GET /api/events/{event_id}` | UI → PC 3 | `events_with_evidence` VIEW 기반 목록 조회 및 상세(`event_history` 타임라인 · `event_snapshots` 전체 JPEG 목록) 조회 | 조회용 |
 | `GET /api/downtime` | UI → PC 3 | 충전·통신 단절·`SAFE_HOLD` 감시 공백 이력(`downtime_logs`) 조회 | 조회용 |
 | `GET /stream/{robot_id}` | PC 1·2 → PC 3 → UI | `multipart/x-mixed-replace` MJPEG 실시간 영상 (PC 3 프록시, 1대 선택 `[R1 / R2]`, 10fps 제한) | 실시간 |
 | `POST /mock-119/dispatch` *(2단계)* | PC 3 → 모의 119 | 사고 확정 선호출 (`event_id`, `segment_id`, `map_position`, `event_type`) | 중복 0건 |
@@ -205,9 +224,9 @@ PC 3 서버가 관제 브라우저 UI로 실시간 상태를 푸시합니다.
 
 | 파트 | 고정 입력 (계약) | 고정 출력 (계약) |
 | :--- | :--- | :--- |
-| **AMR** | `/scan`, `/odom`, `/battery_state`, `/dock_status`, WS `dispatch_emergency` / `evade_command` / `return_dock` / `safe_hold` / `recover_safe_hold` | `/initialpose`, `/amcl_pose`, `/navigate_to_pose`, `/dock`, `/undock`, `/cmd_vel`, `/cmd_audio`, WS `telemetry` / `mission_ack` |
+| **AMR** | `/scan`, `/odom`, `/battery_state`, `/dock_status`, WS `start_patrol` / `dispatch_emergency` / `evade_command` / `return_dock` / `safe_hold` / `recover_safe_hold` | `/initialpose`, `/amcl_pose`, `/navigate_to_pose`, `/dock`, `/undock`, `/cmd_vel`, `/cmd_audio`, WS `telemetry` / `mission_ack` |
 | **Vision** | `/oakd/rgb/image_raw/compressed`, *(선택)* `/oakd/stereo/image_raw`, WS `evade_command` | WS `incident_detected` / `evade_signal` / `person_count`, REST `POST /api/events/snapshot`, MJPEG `GET /stream/{robot_id}` |
-| **시스템 모니터링** | WS `telemetry` / `incident_detected` / `mission_ack` / `evade_signal` / `person_count`, REST snapshot, UI 수동 승인 | WS `dispatch_emergency` / `evade_command` / `return_dock` / `safe_hold` / `recover_safe_hold`, UI Push `/ws/dashboard`, 조회 `GET` API, DB 저장, 모의 119 |
+| **시스템 모니터링** | WS `telemetry` / `incident_detected` / `mission_ack` / `evade_signal` / `person_count`, REST snapshot, UI 수동 승인 | WS `start_patrol` / `dispatch_emergency` / `evade_command` / `return_dock` / `safe_hold` / `recover_safe_hold`, UI Push `/ws/dashboard`, 조회 `GET` API, DB 저장, 모의 119 |
 
 ### PM 통합 검수 체크리스트 (합칠 때 확인)
 - [ ] 모든 파트가 1.2의 **공통 FSM 상태 문자열**을 동일하게 사용하는가?

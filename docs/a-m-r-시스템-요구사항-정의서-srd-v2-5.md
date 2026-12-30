@@ -76,24 +76,31 @@
 | 프로토콜 | 엔드포인트 / 채널 | 방향 | 핵심 페이로드 및 지연 기준 |
 | :--- | :--- | :--- | :--- |
 | **WebSocket** | `ws://<PC3_IP>:8000/ws/robot/{robot_id}` | PC 1·2 → PC 3 | `telemetry` (0.2s 주기: `map_position`, `state`, `battery`, `latency_ms`), `incident_detected`, `evade_signal` (R2→R1 중계 **≤0.5s**), `person_count` (`0~5` / `UNKNOWN`) |
-| **WebSocket** | `ws://<PC3_IP>:8000/ws/robot/{robot_id}` | PC 3 → PC 1·2 | `dispatch_emergency` (배치 목표 좌표), `evade_command` (R1 회피 지시), `safe_hold` (즉시 정지), `return_dock` (종료 승인 후 복귀) |
+| **WebSocket** | `ws://<PC3_IP>:8000/ws/robot/{robot_id}` | PC 3 → PC 1·2 | `start_patrol` (관제 순찰 시작), `dispatch_emergency` (배치 목표 좌표), `evade_command` (R1 회피 지시), `safe_hold` (즉시 정지), `return_dock` (종료 승인 후 복귀) |
 | **REST** | `POST /api/events/snapshot` | PC 1·2 → PC 3 | `multipart/form-data`: 스냅샷 이미지(JPEG) + JSON 메타데이터 (`event_id`, `event_type`, `map_position`, `confidence`, `decision_reason`) → DB **≤1.0s** 저장, UI **≤3.0s** 푸시 |
-| **REST** | `POST /api/operator/{action}` | PC 3 UI → PC 3 | 관제 담당자 수동 통제 (`evacuation-confirm`, `handover`, `close`, `safe-hold`, `map-candidate-approve`) |
+| **REST** | `POST /api/operator/{action}` | PC 3 UI → PC 3 | 관제 담당자 수동 통제 (`start-patrol`, `evacuation-confirm`, `handover`, `close`, `safe-hold`, `map-candidate-approve`) |
 | **HTTP Stream** | `GET /stream/{robot_id}` | PC 1·2 → PC 3 UI | `multipart/x-mixed-replace` MJPEG 실시간 영상 (1대 선택 토글 `[R1 / R2]`, 10fps 제한) |
 | **REST (2단계)** | `POST /mock-119/dispatch`<br>`PATCH /mock-119/dispatch/{event_id}` | PC 3 → 모의 119 | 사고 확정 즉시 선호출 → R1 인원 확인 후 추가 전달 (중복 0건, 실패 시 재시도·알림, 실제 119 송신 0건) |
 
 ---
 
-## 5. 사건 · 증빙 DB 핵심 스키마 (PC 3)
+## 5. 사건 · 증빙 DB 핵심 스키마 (PC 3 · SQLite `STRICT` · `WAL` · 외래키 활성화)
 
-* **`events` (1단계 공통 전 주기 로그 · ≤1.0초 저장)**:
-  `event_id` (PK), `segment_id`, `map_version`, `robot_id`, `event_type` (`ACCIDENT` / `NEAR_MISS` / `POTHOLE` / `LANE_DAMAGE` / `SUSPECTED_DUI`), `timestamp`, `map_position` (`x, y, yaw`), `confidence`, `evidence_ref` *(스냅샷 파일 경로/URL)*, `decision_reason`, `risk_state`, `warning_status`, `person_count` (`0~5` 또는 `UNKNOWN`), `evacuation_status`, `operator_id`, `approval_time`, `resolution`
+* **`events` (1단계 사건별 최신 상태·조작 결과 · ≤1.0초 저장, `ACCIDENT / NEAR_MISS`)**:
+  `event_id` (TEXT PK), `segment_id` (NN `'POC-SEG-01'`), `map_version` (NN), `robot_id` (NULL), `event_type` (NN), `timestamp` (NN), `map_x` / `map_y` / `map_yaw` (REAL NULL — 전부 존재 또는 전부 NULL), `confidence` (REAL NULL), `decision_reason` (NN), `risk_state` (NN `'UNKNOWN'`), `warning_status` (NN `'UNKNOWN'`), `person_count` (INTEGER NULL — `NULL`이 `UNKNOWN`), `evacuation_status` (NN `'PENDING'`), `operator_id` (NULL), `approval_time` (NULL — 존재 시 `operator_id` 필수), `resolution` (NN `'OPEN'`)
+* **`event_history` (1단계 사건 타임라인·상태·경고·승인·ACK · `events` 1:0..N)**:
+  `history_id` (INTEGER PK), `event_id` (FK → `events.event_id`), `entry_type` (NN), `timestamp` (NN), `received_at` (NN), `robot_id` (NULL), `operator_id` (NULL — `OPERATOR_ACTION` 필수), `payload_json` (NN `'{}'`), `UNIQUE (event_id, history_id)`
+* **`event_snapshots` (1단계 증빙 JPEG·촬영 메타데이터 · `event_history` 1:0..1)**:
+  `snapshot_id` (INTEGER PK), `event_id` (NN), `history_id` (NN), `robot_id` (NN), `map_x` / `map_y` / `map_yaw` (REAL NN), `confidence` (REAL NN), `decision_reason` (NN), `evidence_ref` (TEXT NN UNIQUE), `jpeg` (BLOB NN — 빈 값 금지), 복합 FK `(event_id, history_id)` → `event_history`
+* **`events_with_evidence` (VIEW)**:
+  `events` 전체 필드 + 동일 `event_id`의 최신 `snapshot_id` 기준 `evidence_ref` (`NULL` 허용, 사건 상세에서는 `event_snapshots` 전체 목록 조회)
+* **`downtime_logs` (1단계 감시 공백 이력)**:
+  `log_id` (INTEGER PK), `robot_id` (NN), `event_id` (선택 FK → `events.event_id`), `reason` (`CHARGING` / `COMM_LOSS` / `SENSOR_FAULT` / `SAFE_HOLD`), `start_time` (NN), `end_time` (NULL — 진행 중, `end_time >= start_time`, 열린 공백은 `(robot_id, reason)` 최대 1건 `UNIQUE`)
+* **조회 인덱스**: `events_recent (timestamp DESC, event_id)`, `history_timeline (event_id, timestamp, history_id)`, `snapshots_event (event_id, snapshot_id)`, `downtime_recent (start_time DESC, log_id)`, `downtime_open_reason (robot_id, reason) UNIQUE WHERE end_time IS NULL`
 * **`mock_119_logs` (2단계 모의 119 연동)**:
-  `event_id` (FK), `report_status`, `report_payload`, `call_timestamp`, `retry_count`, `mock_receipt`
+  `event_id` (FK → `events.event_id`), `report_status`, `report_payload`, `call_timestamp`, `retry_count`, `mock_receipt`
 * **`road_defects` (2단계 결함 및 지도 변경 후보 — 승인 전 주행 지도 자동 변경 0회)**:
-  `defect_id`, `event_id` (FK), `defect_type`, `map_position`, `evidence_ref`, `review_status` (`PENDING` / `APPROVED` / `REJECTED`), `operator_id`
-* **`downtime_logs` (감시 공백 이력)**:
-  `log_id`, `robot_id`, `reason` (`CHARGING` / `COMM_LOSS` / `SENSOR_FAULT` / `SAFE_HOLD`), `start_time`, `end_time`
+  `defect_id`, `event_id` (FK → `events.event_id`), `defect_type`, `map_position`, `evidence_ref`, `review_status` (`PENDING` / `APPROVED` / `REJECTED`), `operator_id`
 
 ---
 
@@ -101,8 +108,8 @@
 
 | 현재 상태 | 진입 조건 / 트리거 | 주요 동작 | 다음 상태 |
 | :--- | :--- | :--- | :--- |
-| **`PRECHECK`** | 부팅 · 맵 로드 완료 | 공통 `map` 정렬(≤0.15m), 센서·통신·배터리 점검 | 정상 → `PATROL`<br>불량 → `SAFE_HOLD` |
-| **`PATROL` / `IDLE`** | 점검 통과 / 충전 대기 | 반복 순찰(편도 ≤35초) · IDLE 2차 사고 감시 *(2단계 택1 평시 탐지 병행)* | 정차/차단 징후 → `ASSESS` |
+| **`PRECHECK`** | 부팅 · 맵 로드 완료 | 공통 `map` 정렬(≤0.15m), 센서·통신·배터리 점검 | 정상 → `IDLE` (출동 대기)<br>불량 → `SAFE_HOLD` |
+| **`PATROL` / `IDLE`** | `PRECHECK` 통과(`IDLE`) 후 **관제 `[순찰 시작]` 승인** | `WS start_patrol` 수신 시 `/undock` 후 반복 순찰(편도 ≤35초) · IDLE 2차 사고 감시 *(2단계 택1 평시 탐지 병행)* | 정차/차단 징후 → `ASSESS` |
 | **`ASSESS`** | 비정상 정차 또는 차로 차단 관측 | 정상 정체 vs 1차 사고 판별(≤0.05 m/s, 3초) | 정상 정체 → `PATROL/IDLE`<br>사고 확정(≤2.0s) → `EMERGENCY` |
 | **`EMERGENCY`** | 사고 확정 (자동 또는 CLI 수동) | 평시 추론 즉시 중단, `event_id` 발급, ≤20.0s 내 R1 전방·R2 후방(2.00m) 배치 *(2단계: 모의 119 선호출)* | 배치 완료 → `WARN / EVAC` |
 | **`WARN / EVAC`** | R1·R2 배치 완료 | R2 후방 경고 유지·접근 차량 감시 → 비정상 접근 시 ≤0.5s 회피 신호 → R1 ≤1.5s 인원 확인·조건부 대피 안내·자체 회피 | 관제 개입·인계 → `HANDOVER` |
