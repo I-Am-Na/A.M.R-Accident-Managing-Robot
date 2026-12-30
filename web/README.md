@@ -18,7 +18,7 @@ web/
 │   │   ├── db/           # SQLite STRICT/WAL 연결, schema.sql, Repository
 │   │   └── mock_119/     # [2단계] 모의 119 (로컬 격리, 실제 외부 송신 0건)
 │   └── tests/            # API/WS/FSM 단위·통합 테스트
-└── frontend/             # 관제 대시보드 웹 UI
+└── frontend/             # 관제 대시보드 웹 UI (React + Vite)
     └── src/
         ├── components/   # 인증 바, 상단 상태바, SLAM 지도 뷰, 실시간 영상/스냅샷, 통제 패널, 이력 탭
         ├── hooks/        # WebSocket/인증 커스텀 훅
@@ -33,3 +33,22 @@ web/
 2. **DB 무결성**: SQLite `STRICT`, `WAL`, `PRAGMA foreign_keys = ON` 필수 적용. 1단계 5테이블(`operators`, `events`, `event_history`, `event_snapshots`, `downtime_logs`) + `events_with_evidence` VIEW 준수.
 3. **Human-in-the-Loop 인증**: 미인증 요청은 `401/403`으로 차단하고, 자동 철수 금지(담당자 수동 승인 후 `return_dock` 발행).
 4. **코드 주석 규칙**: 모든 Python/TS/TSX 파일 최상단에 `AGENTS.md`의 요약 주석과 꼼꼼한 리뷰용 주석을 작성하세요.
+
+## 로컬 1단계 관제 실행
+
+저장소 루트에서 다음 명령을 실행합니다. 기본 계정은 `operator`이며, 최초 실행 시 12자 이상 비밀번호를 입력합니다.
+
+```bash
+cd web/frontend
+npm ci
+npm run build
+cd ../backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+read -rsp '최초 운영자 비밀번호: ' AMR_OPERATOR_PASSWORD
+AMR_OPERATOR_PASSWORD="$AMR_OPERATOR_PASSWORD" .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+브라우저에서 `http://127.0.0.1:8000`을 엽니다. React 빌드는 Node.js 20.19 이상 또는 22.12 이상을 사용합니다. 기본 DB 경로는 `web/backend/data/pc3.db`입니다. `AMR_DB`로 기존 DB의 절대 경로를 지정할 수 있으며, 기존 계정은 `.venv/bin/python -m app.core.reset_password operator`로 비밀번호를 재설정합니다.
+
+빈 DB에서는 사건 목록이 비어 있습니다. 로봇 브릿지 연동 전에는 순찰 시작 요청을 거절합니다. 기존 사건의 수동 조작은 SQLite에 기록하며 로봇 실행 결과는 미확인으로 표시합니다.

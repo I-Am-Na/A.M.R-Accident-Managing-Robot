@@ -1,0 +1,21 @@
+<!doctype html>
+<!--
+[파일 역할]    React 관제 화면의 HTML 진입점입니다.
+[소속 파트]    web/frontend
+[핵심 로직]    Vite가 React 진입 모듈을 로드합니다.
+[입출력 계약]
+  - Input: 운영자 조작, PC 3 REST 응답
+  - API: /api/auth, /api/events, /api/operator, /api/downtime
+[의존성/참고]  PC 3 FastAPI 동일 출처, 인터페이스 계약 §3.3
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A.M.R. 관제 콘솔</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>
