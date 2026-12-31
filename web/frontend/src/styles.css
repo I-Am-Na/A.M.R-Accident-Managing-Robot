@@ -1,0 +1,51 @@
+/*
+[파일 역할]    A.M.R. 관제 화면의 공통 스타일입니다.
+[소속 파트]    web/frontend
+[핵심 로직]    기존 관제 색상과 화면 배치를 적용합니다.
+[입출력 계약]
+  - Input: 관제 React 컴포넌트의 클래스
+  - Output: 로그인·관제 화면 스타일
+[의존성/참고]  Vite CSS 빌드
+*/
+
+:root{color-scheme:dark;--bg:#10151b;--panel:#182028;--line:#303a44;--muted:#a9b8c7;--mint:#83e8c6;--amber:#f6c66d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#eff4f9;font:15px/1.5 system-ui,sans-serif}
+header,main{max-width:1320px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:16px}
+h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:16px}
+small,.muted{color:var(--muted)}
+.badge{color:var(--amber);border:1px solid #766139;border-radius:5px;padding:5px 10px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1.65fr 1fr;gap:16px}
+.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.heading,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.robots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.robot{border:1px solid var(--line);border-radius:8px;padding:12px}.robot strong{color:var(--mint);margin-right:6px}
+button{font:inherit;background:#222e38;color:inherit;border:1px solid #485764;border-radius:6px;padding:7px 11px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+button:disabled{opacity:.46;cursor:default}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.actions,.tabs{display:flex;gap:8px;flex-wrap:wrap}.actions{margin-top:15px}
+.danger{border-color:#a86562;color:#ffb8b2}
+.feed{display:grid;place-items:center;min-height:160px;margin:14px 0 8px;border-radius:8px;background:repeating-linear-gradient(0deg,#121a22,#121a22 3px,#151e27 4px,#151e27 6px);color:var(--muted)}
+.timeline{list-style:none;margin:14px 0 0;padding:0}
+.timeline li{position:relative;display:grid;grid-template-columns:8ch 1fr;gap:12px;margin-left:5px;padding:0 0 14px 17px;border-left:1px solid var(--line)}
+.timeline li:last-child{border-color:transparent;padding-bottom:0}
+.timeline li::before{content:"";position:absolute;left:-4px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--mint)}
+.timeline .meta{display:block;color:var(--muted);font-size:13px}
+#evidence img{display:block;width:100%;max-width:360px;margin:8px 0;border-radius:6px}
+.timeline time{color:var(--muted);font-variant-numeric:tabular-nums}
+#event-status{color:var(--amber)}output{display:block;margin-top:12px;color:var(--mint)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}header,main{padding:16px}}
+#login-panel{max-width:430px;margin:44px auto;padding:24px}
+#login-panel label{display:grid;gap:4px;margin:12px 0}
+input,select{font:inherit;color:inherit;background:#10151b;border:1px solid #627482;border-radius:5px;padding:8px}
+#event-picker{max-width:100%;margin:8px 0}
+#login-error{color:#ffb8b2;margin-top:10px}
+#downtime-panel{grid-column:1/-1}
+#downtime-list{margin:8px 0 0;padding-left:20px}
+#map-position{padding:12px;text-align:center}
+.timeline li{grid-template-columns:minmax(8ch,auto) 1fr}
+.patrol{margin-bottom:16px}
+.patrol output:empty{display:none}
+button.primary{background:#83e8c6;border-color:#83e8c6;color:#10151b;font-weight:700;white-space:nowrap}
