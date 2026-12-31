@@ -7,7 +7,7 @@
                SEG_ONLY 도로·갓길만 믿을 수 있음 (모퉁이, 교차로, 켠 직후)
                UNKNOWN  벽만 보이거나 둘이 서로 다름
 [입출력 계약]  - Input : 640x480 BGR 영상, 찍은 시각(초)
-               - Output: (상태, 분할 그림, Lanes)
+               - Output: (상태, 분할 그림, Lanes), regions()는 차로·갓길 영역(화면 좌표 다각형)
 [의존성/참고]  torch, transformers(SegFormer-B0), lane_lines.py, 가중치는 vision/models (커밋 금지)
 ===============================================================================
 """
@@ -19,6 +19,7 @@ import torch
 from vision_r1 import lane_lines as L
 
 AGREE = 0.95       # 도로·갓길 판단이 이만큼 같아야 믿음
+MIN_AREA = 200     # 이보다 작은(px) 영역은 잡음으로 보고 내보내지 않음
 FORGET = 3.0       # 빨간 선이 이만큼(초) 안 보이면 모퉁이를 돈 것으로 보고 차로 수를 잊음
 
 
@@ -33,6 +34,36 @@ def predict(model, x):
     """모델 입력 묶음 -> 픽셀마다 번호(0 배경, 1 도로, 2 갓길)"""
     o = model(pixel_values=x).logits.float()
     return torch.nn.functional.interpolate(o, size=x.shape[-2:], mode="bilinear", align_corners=False).argmax(1).cpu().numpy()
+
+
+def outline(mask):
+    """영역 그림(bool) -> 가장 큰 덩어리의 꼭짓점 [[x, y], ...]. 너무 작으면 None"""
+    found, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    big = max(found, key=cv2.contourArea, default=None)
+    if big is None or cv2.contourArea(big) < MIN_AREA:
+        return None
+    return cv2.approxPolyDP(big, 2.0, True).reshape(-1, 2).tolist()
+
+
+def regions(state, seg, lanes):
+    """Road의 결과 -> {이름: 꼭짓점}. 640x480 화면 좌표이고 왼쪽 위가 (0, 0).
+
+    lane_1~3은 계산한 영역이라 차에 가려진 바닥도 포함 (차 아래변으로 차로를 정할 때 쓰기 위함).
+    road와 shoulder는 실제로 보이는 바닥. 차로를 모르면 road와 shoulder만, 판단을 못 했으면 비어 있음
+    """
+    if state not in ("OK", "SEG_ONLY"):
+        return {}
+    masks = {"road": seg == 1, "shoulder": seg == 2}
+    if state == "OK":
+        top = int(L.HORIZON) + 9                    # 눈높이보다 위에는 바닥이 없음
+        yy, xx = np.mgrid[top:L.H, :L.W]
+        k = lanes.offset(xx, yy)
+        for i in range(lanes.n):
+            m = np.zeros(seg.shape, bool)
+            m[top:] = (k >= i) & (k < i + 1)
+            masks[f"lane_{lanes.n - i}"] = m
+    out = {name: outline(m) for name, m in masks.items()}
+    return {name: p for name, p in out.items() if p}
 
 
 class Road:

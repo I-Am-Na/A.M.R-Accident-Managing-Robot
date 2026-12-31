@@ -1,11 +1,11 @@
 # 도로·갓길·차로 인식 (road_observation) 사용법
 
-로봇 카메라 영상으로 **도로와 갓길, 몇 차로 도로인지**를 알아내 `/robot1/vision/road_observation`으로 내보냅니다.
+로봇 카메라 영상으로 **도로와 갓길, 차로의 영역**을 알아내 `/robot1/vision/road_observation`으로 내보냅니다.
 로봇을 움직이는 명령은 내지 않습니다.
 
 ## 1. 준비 (처음 한 번)
 
-1. **학습된 모델 받기**: Git에 올리지 않으므로 비전 담당에게 `road_seg_model.zip`을 받아 저장소 맨 위 폴더에서 풉니다.
+1. **학습된 모델 받기**: Git에 올리지 않으므로 Superthread의 **"Vision model 파일"** 페이지에서 `road_seg_model.zip`을 내려받아, 저장소 맨 위 폴더로 옮긴 뒤 풉니다.
 
    ```bash
    unzip road_seg_model.zip -d vision/models
@@ -51,6 +51,8 @@ ros2 topic echo /robot1/vision/road_observation --field data --full-length
 | `lane_count` | 이 구간의 차로 수(2 또는 3). 확실하지 않으면 `null` |
 | `road_visible`, `shoulder_visible` | 화면에 도로, 갓길이 보이는지 |
 | `reason` | 아래 표 |
+| `regions` | 영역 이름마다 꼭짓점 `[[x, y], ...]`. 화면 좌표(px)이고 왼쪽 위가 `(0, 0)` |
+| `image_size` | 좌표의 기준이 되는 화면 크기 `[640, 480]` |
 | `source_stamp`, `latency_ms` | 영상을 찍은 시각(초), 결과가 나올 때까지 걸린 시간 |
 
 | `reason` | 뜻 | 할 일 |
@@ -61,6 +63,27 @@ ros2 topic echo /robot1/vision/road_observation --field data --full-length
 | `image_size` | 카메라가 640x480이 아님 | 로봇을 다시 켜면 704x704로 돌아가니 640x480으로 맞추기 |
 | `image_late` | 영상이 1초 넘게 늦게 옴 | 네트워크와 시각 동기화 확인 |
 | `no_image` | 영상이 안 옴 | `camera_topic`과 `ROS_DOMAIN_ID` 확인 |
+
+### `regions` (차로·갓길 영역)
+
+| 이름 | 뜻 |
+|---|---|
+| `lane_1`, `lane_2`, `lane_3` | 차로 영역. `lane_1`이 가운데 벽 쪽. 차에 가려진 바닥도 포함. `lane_count`가 `null`이면 없음 |
+| `road`, `shoulder` | 실제로 보이는 도로와 갓길 중 가장 큰 덩어리 |
+
+**지도 좌표(m)가 아니라 화면 좌표입니다.**
+
+탐지한 차가 몇 차로인지는, 네모의 **아래변 가운데에서 네모 높이의 15%만큼 위의 점**이 어느 `lane_*` 안에 있는지로 정합니다.
+아래변은 카메라와 가까운 쪽 옆면이라 그대로 쓰면 옆 차로로 나올 수 있습니다.
+(3차로 구간 라벨 1,001개에서 아래변 그대로 87%, 15% 위 99% 일치)
+
+```python
+x, y = (x1 + x2) / 2, y2 - 0.15 * (y2 - y1)
+lane = next((n for n, p in msg["regions"].items() if n.startswith("lane_")
+             and cv2.pointPolygonTest(np.array(p), (x, y), False) >= 0), None)
+```
+
+다른 차에 많이 가려진 차는 바닥에 닿은 곳이 안 보이므로 믿지 마세요.
 
 ## 4. 되는 것과 안 되는 것
 

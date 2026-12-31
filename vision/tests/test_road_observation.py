@@ -82,3 +82,19 @@ def test_message_is_safe_when_unsure():
     assert unsure["valid"] and unsure["lane_count"] is None
     lost = message("R1", 0.0, 10.0, fault="no_image")
     assert not lost["valid"] and lost["reason"] == "no_image" and not lost["road_visible"]
+
+
+def test_regions_match_lanes_and_hide_when_unsure():
+    """차로 영역이 차로 번호와 맞고, 차로를 모르면 도로와 갓길만 나와야 한다."""
+    pytest.importorskip("torch")
+    from vision_r1.road_perception import regions
+    truth = L.Lanes(True, 420.0, 0.9, -1)
+    yy, xx = np.mgrid[:L.H, :L.W]
+    k = truth.offset(xx, np.maximum(yy, L.HORIZON + 9))
+    seg = np.where(yy < 260, 0, np.where(k >= 0, 1, 2))
+    got = regions("OK", seg, truth)
+    assert set(got) == {"road", "shoulder", "lane_1", "lane_2", "lane_3"}
+    for i, name in ((0.5, "lane_3"), (1.5, "lane_2")):
+        assert cv2.pointPolygonTest(np.array(got[name]), (float(truth.line(i, 400)), 400.0), False) > 0
+    assert set(regions("SEG_ONLY", seg, truth)) == {"road", "shoulder"}
+    assert regions("UNKNOWN", seg, truth) == {}

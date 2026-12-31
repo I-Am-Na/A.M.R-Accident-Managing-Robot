@@ -23,14 +23,17 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
 
+from vision_r1.road_perception import regions
+
 REASON = {"OK": "ok", "SEG_ONLY": "lane_unknown", "UNKNOWN": "floor_unclear"}
 SEEN = 0.02        # 화면의 이만큼은 칠해져야 도로나 갓길이 보인다고 함. 작은 얼룩을 거르기 위함
 
 
-def message(robot_id, stamp, now, state=None, seg=None, lanes=None, fault=None):
+def message(robot_id, stamp, now, state=None, seg=None, lanes=None, fault=None, regions=None):
     """내보낼 내용을 만듦. 형식이 합의되면 이 함수만 바꾸면 됨.
 
-    stamp, now: 찍은 시각과 지금(초). state, seg, lanes: road_perception.Road의 결과. fault: 판단을 못 한 이유
+    stamp, now: 찍은 시각과 지금(초). state, seg, lanes: road_perception.Road의 결과. fault: 판단을 못 한 이유.
+    regions: road_perception.regions()의 결과. 계약서의 차로·갓길 ROI에 해당
     -> dict. valid는 도로·갓길을 믿어도 되는지, lane_count는 확실할 때만 숫자이고 아니면 null
     """
     seen = {} if seg is None else {k: bool((seg == v).mean() > SEEN) for k, v in (("road", 1), ("shoulder", 2))}
@@ -40,6 +43,7 @@ def message(robot_id, stamp, now, state=None, seg=None, lanes=None, fault=None):
         "valid": state in ("OK", "SEG_ONLY"), "reason": fault or REASON[state],
         "lane_count": lanes.n if state == "OK" else None,
         "road_visible": seen.get("road", False), "shoulder_visible": seen.get("shoulder", False),
+        "image_size": [640, 480], "regions": regions or {},
     }
 
 
@@ -104,7 +108,7 @@ class RoadObservationNode(Node):
             self.send(stamp=t, fault="image_size")
             return
         state, seg, lanes = self.road(img, t)
-        self.send(stamp=t, state=state, seg=seg, lanes=lanes)
+        self.send(stamp=t, state=state, seg=seg, lanes=lanes, regions=regions(state, seg, lanes))
 
 
 def main():
