@@ -1,0 +1,119 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /tmp/claude-1000/s/748890214411/scratchpad/vid
+plugins: launch-testing-ros-0.26.13, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-flake8-0.17.5, launch-testing-3.4.13, ament-lint-0.17.5, ament-xmllint-0.17.5, repeat-0.9.4, cov-7.1.0, colcon-core-0.21.4, anyio-4.16.0, rerunfailures-16.7, typeguard-4.1.5
+collected 1 item
+
+test_cmp.py Gazebo Harmonic  |  ROS 2 Jazzy · localhost domain 81  |  robot3 + robot4
+[WARN] [1798702625.132591291] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[WARN] [1798702625.133332033] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_h6yfa1pj/lab.sdf:L1977]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_h6yfa1pj/lab.sdf:L2548]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_h6yfa1pj/lab.sdf:L2896]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_h6yfa1pj/lab.sdf:L3514]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_h6yfa1pj/lab.sdf:L4085]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_h6yfa1pj/lab.sdf:L4433]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+[INFO] [launch]: All log files can be found below ~/.ros/log/2026-12-31-16-37-08-286134-<pc>-212563
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [map_server-1]: process started with pid [212566]
+[INFO] [amcl-2]: process started with pid [212567]
+[INFO] [controller_server-3]: process started with pid [212568]
+[INFO] [planner_server-4]: process started with pid [212569]
+[INFO] [behavior_server-5]: process started with pid [212570]
+[INFO] [bt_navigator-6]: process started with pid [212571]
+[INFO] [lifecycle_manager-7]: process started with pid [212572]
+[lifecycle_manager-7] [INFO] [1798702628.362591961] [lifecycle_manager]: Creating
+[lifecycle_manager-7] [INFO] [1798702628.369424209] [lifecycle_manager]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.573724628] [lifecycle_manager]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.573778993] [lifecycle_manager]: [34m[1mConfiguring map_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.578791063] [lifecycle_manager]: [34m[1mConfiguring amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.589442872] [lifecycle_manager]: [34m[1mConfiguring controller_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.630965232] [lifecycle_manager]: [34m[1mConfiguring planner_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.656095397] [lifecycle_manager]: [34m[1mConfiguring behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.678571162] [lifecycle_manager]: [34m[1mConfiguring bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.727146912] [lifecycle_manager]: [34m[1mActivating map_server[0m[0m
+READY [('robot3', (3.636472958147612, 0.20499863933493684, 1.1479298267410998e-05)), ('robot4', (3.636472958147612, -0.49500136066506334, 1.1479298267407639e-05))]
+[lifecycle_manager-7] [INFO] [1798702628.831019163] [lifecycle_manager]: Server map_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798702628.831058154] [lifecycle_manager]: [34m[1mActivating amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798702628.933522987] [lifecycle_manager]: Server amcl connected with bond.
+[lifecycle_manager-7] [INFO] [1798702628.933554751] [lifecycle_manager]: [34m[1mActivating controller_server[0m[0m
+[amcl-2] [WARN] [1798702629.118869452] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1.059000 but the latest data is at time 1.054000, when looking up transform from frame [base_link] to frame [odom])
+[controller_server-3] [WARN] [1798702629.134814845] [controller_server]: Parameter controller_server.verbose not found
+[lifecycle_manager-7] [INFO] [1798702629.238988772] [lifecycle_manager]: Server controller_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798702629.239024494] [lifecycle_manager]: [34m[1mActivating planner_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798702631.393619288] [lifecycle_manager]: Server planner_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798702631.393676035] [lifecycle_manager]: [34m[1mActivating behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798702631.497690579] [lifecycle_manager]: Server behavior_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798702631.497745208] [lifecycle_manager]: [34m[1mActivating bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798702631.633772690] [lifecycle_manager]: Server bt_navigator connected with bond.
+[lifecycle_manager-7] [INFO] [1798702631.633813128] [lifecycle_manager]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-7] [INFO] [1798702631.633820782] [lifecycle_manager]: [34m[1mCreating bond timer...[0m[0m
+[controller_server-3] [WARN] [1798702636.421851269] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798702636.421902019] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798702657.974786085] [controller_server]: Parameter general_goal_checker.xy_goal_tolerance not found
+data: true
+
+
+PARAM general_goal_checker.xy_goal_tolerance Double value is: 0.1
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.5
+PARAM FollowPath.PathAngleCritic.threshold_to_consider Double value is: 0.5
+OpenCV: FFMPEG: tag 0x30385056/'VP80' is not supported with codec id 139 and format 'webm / WebM'
+[controller_server-3] [ERROR] [1798702692.323063522] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798702692.324877445] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798702692.547167725] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.9020 Hz.
+
+TRIAL before 0.47 (20.00633668899536, False, 0.46991157731657324, -0.005496447857473108)
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.1
+PARAM FollowPath.PathAngleCritic.threshold_to_consider Double value is: 0.1
+OpenCV: FFMPEG: tag 0x30385056/'VP80' is not supported with codec id 139 and format 'webm / WebM'
+
+TRIAL after 0.47 (14.784380912780762, True, 0.04993405865135612, -0.2748680252495451)
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.5
+PARAM FollowPath.PathAngleCritic.threshold_to_consider Double value is: 0.5
+OpenCV: FFMPEG: tag 0x30385056/'VP80' is not supported with codec id 139 and format 'webm / WebM'
+[controller_server-3] [ERROR] [1798702763.993327239] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798702763.994752958] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798702764.148022246] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.4074 Hz.
+[bt_navigator-6] [ERROR] [1798702773.992921021] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL before 0.12 (20.013616800308228, False, 0.1201237141235907, 0.0018981747817387595)
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.1
+PARAM FollowPath.PathAngleCritic.threshold_to_consider Double value is: 0.1
+OpenCV: FFMPEG: tag 0x30385056/'VP80' is not supported with codec id 139 and format 'webm / WebM'
+
+TRIAL after 0.12 (5.77268123626709, True, 0.07318763540457195, 0.22992610722600548)
+.[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [lifecycle_manager-7]: sending signal 'SIGINT' to process[lifecycle_manager-7]
+[INFO] [bt_navigator-6]: sending signal 'SIGINT' to process[bt_navigator-6]
+[INFO] [behavior_server-5]: sending signal 'SIGINT' to process[behavior_server-5]
+[INFO] [planner_server-4]: sending signal 'SIGINT' to process[planner_server-4]
+[INFO] [controller_server-3]: sending signal 'SIGINT' to process[controller_server-3]
+[INFO] [amcl-2]: sending signal 'SIGINT' to process[amcl-2]
+[INFO] [map_server-1]: sending signal 'SIGINT' to process[map_server-1]
+[lifecycle_manager-7] [INFO] [1798702789.636256291] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798702789.636309177] [lifecycle_manager]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager)
+[lifecycle_manager-7] [INFO] [1798702789.636334925] [lifecycle_manager]: [34m[1mTerminating bond timer...[0m[0m
+[lifecycle_manager-7] [INFO] [1798702789.702729992] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798702789.702880922] [lifecycle_manager]: Destroying lifecycle_manager
+[INFO] [amcl-2]: process has finished cleanly [pid 212567]
+[INFO] [map_server-1]: process has finished cleanly [pid 212566]
+[INFO] [behavior_server-5]: process has finished cleanly [pid 212570]
+[INFO] [bt_navigator-6]: process has finished cleanly [pid 212571]
+[INFO] [lifecycle_manager-7]: process has finished cleanly [pid 212572]
+[INFO] [controller_server-3]: process has finished cleanly [pid 212568]
+[INFO] [planner_server-4]: process has finished cleanly [pid 212569]
+
+
+======================== 1 passed in 166.56s (0:02:46) =========================

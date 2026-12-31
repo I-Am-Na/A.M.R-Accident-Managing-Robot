@@ -1,0 +1,350 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /tmp/claude-1000/s/748890214411/scratchpad/probe
+plugins: launch-testing-ros-0.26.13, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-flake8-0.17.5, launch-testing-3.4.13, ament-lint-0.17.5, ament-xmllint-0.17.5, repeat-0.9.4, cov-7.1.0, colcon-core-0.21.4, anyio-4.16.0, rerunfailures-16.7, typeguard-4.1.5
+collected 1 item
+
+test_side.py Gazebo Harmonic  |  ROS 2 Jazzy · localhost domain 81  |  robot3 + robot4
+[WARN] [1798696481.069882844] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[WARN] [1798696481.072435805] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_3sh85a7s/lab.sdf:L1977]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_3sh85a7s/lab.sdf:L2548]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_3sh85a7s/lab.sdf:L2896]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_3sh85a7s/lab.sdf:L3514]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_3sh85a7s/lab.sdf:L4085]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_3sh85a7s/lab.sdf:L4433]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+[INFO] [launch]: All log files can be found below ~/.ros/log/2026-12-31-14-54-44-264752-<pc>-191304
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [map_server-1]: process started with pid [191307]
+[INFO] [amcl-2]: process started with pid [191308]
+[INFO] [controller_server-3]: process started with pid [191309]
+[INFO] [planner_server-4]: process started with pid [191310]
+[INFO] [behavior_server-5]: process started with pid [191311]
+[INFO] [bt_navigator-6]: process started with pid [191312]
+[INFO] [lifecycle_manager-7]: process started with pid [191313]
+[lifecycle_manager-7] [INFO] [1798696484.344329355] [lifecycle_manager]: Creating
+[lifecycle_manager-7] [INFO] [1798696484.347052461] [lifecycle_manager]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.546733495] [lifecycle_manager]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.546780477] [lifecycle_manager]: [34m[1mConfiguring map_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.697651230] [lifecycle_manager]: [34m[1mConfiguring amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.712328518] [lifecycle_manager]: [34m[1mConfiguring controller_server[0m[0m
+READY [('robot3', (3.636472958147612, 0.20499863933493684, 1.1479298267410998e-05)), ('robot4', (3.636472958147612, -0.49500136066506334, 1.1479298267407639e-05))]
+[lifecycle_manager-7] [INFO] [1798696484.748845143] [lifecycle_manager]: [34m[1mConfiguring planner_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.773311858] [lifecycle_manager]: [34m[1mConfiguring behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.796388897] [lifecycle_manager]: [34m[1mConfiguring bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.853294751] [lifecycle_manager]: [34m[1mActivating map_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798696484.956337244] [lifecycle_manager]: Server map_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798696484.956373609] [lifecycle_manager]: [34m[1mActivating amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798696485.059446490] [lifecycle_manager]: Server amcl connected with bond.
+[lifecycle_manager-7] [INFO] [1798696485.059496723] [lifecycle_manager]: [34m[1mActivating controller_server[0m[0m
+[controller_server-3] [WARN] [1798696485.310650925] [controller_server]: Parameter controller_server.verbose not found
+[lifecycle_manager-7] [INFO] [1798696485.415221954] [lifecycle_manager]: Server controller_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798696485.415293311] [lifecycle_manager]: [34m[1mActivating planner_server[0m[0m
+[amcl-2] [WARN] [1798696486.748952868] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1798696488.164925611] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 4.136000 but the latest data is at time 4.114000, when looking up transform from frame [base_link] to frame [odom])
+[lifecycle_manager-7] [INFO] [1798696490.569906989] [lifecycle_manager]: Server planner_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798696490.569943089] [lifecycle_manager]: [34m[1mActivating behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798696490.673014241] [lifecycle_manager]: Server behavior_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798696490.673065815] [lifecycle_manager]: [34m[1mActivating bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798696490.804824737] [lifecycle_manager]: Server bt_navigator connected with bond.
+[lifecycle_manager-7] [INFO] [1798696490.804859238] [lifecycle_manager]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-7] [INFO] [1798696490.804865100] [lifecycle_manager]: [34m[1mCreating bond timer...[0m[0m
+[controller_server-3] [WARN] [1798696494.192294499] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798696494.192344368] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798696514.152906186] [controller_server]: Parameter general_goal_checker.xy_goal_tolerance not found
+PARAM general_goal_checker.xy_goal_tolerance Double value is: 0.1
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.5
+[controller_server-3] [ERROR] [1798696542.202814832] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696542.203525528] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-6] [ERROR] [1798696552.262351267] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[controller_server-3] [ERROR] [1798696563.834803125] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696563.835337910] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [ERROR] [1798696573.904971001] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696573.905805335] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696574.425427031] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.0040 Hz
+[bt_navigator-6] [ERROR] [1798696583.824517742] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.5 side=0.12 #0-0 30.0s ok=False pos=0.120 yaw=0.00 start=(0.05,0.88,-0.01)
+[controller_server-3] [ERROR] [1798696595.387461410] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696595.388353693] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696595.470728993] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6250 Hz.
+[controller_server-3] [ERROR] [1798696605.470918555] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696605.471603840] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696606.417522323] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.0753 Hz
+
+TRIAL th=0.5 side=0.47 #0-0 30.0s ok=False pos=0.470 yaw=-0.00 start=(0.05,0.88,-0.01)
+[controller_server-3] [ERROR] [1798696626.961358260] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696626.962309593] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696627.067031609] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6279 Hz.
+[controller_server-3] [ERROR] [1798696637.067232503] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696637.068308802] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696637.422024340] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.9412 Hz
+[bt_navigator-6] [ERROR] [1798696646.941233887] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.5 side=0.12 #0-1 30.0s ok=False pos=0.120 yaw=0.01 start=(0.04,0.88,-0.01)
+[controller_server-3] [ERROR] [1798696658.519443309] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696658.519956777] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696658.672133458] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.5758 Hz.
+[controller_server-3] [ERROR] [1798696668.722302248] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696668.722780532] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696669.419779653] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.4706 Hz
+
+TRIAL th=0.5 side=0.47 #0-1 30.0s ok=False pos=0.470 yaw=0.00 start=(0.05,0.88,0.00)
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.1
+[controller_server-3] [ERROR] [1798696692.032293761] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696692.033100939] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [ERROR] [1798696702.102469340] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696702.103261741] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696702.422852248] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.3333 Hz
+[bt_navigator-6] [ERROR] [1798696712.021970181] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.12 #1-0 30.0s ok=False pos=0.118 yaw=0.17 start=(0.04,0.88,0.00)
+[controller_server-3] [ERROR] [1798696723.606934240] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696723.607652253] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [ERROR] [1798696733.677075109] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696733.677775592] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696734.417439723] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.3870 Hz
+[bt_navigator-6] [ERROR] [1798696743.586779307] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.47 #1-0 30.0s ok=False pos=0.470 yaw=-0.21 start=(0.02,0.88,0.16)
+[controller_server-3] [ERROR] [1798696755.151702551] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696755.152499176] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696755.265580390] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.6383 Hz.
+[controller_server-3] [ERROR] [1798696765.315778426] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696765.316262262] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696765.421943639] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.1111 Hz
+
+TRIAL th=0.1 side=0.12 #1-1 30.0s ok=False pos=0.120 yaw=0.08 start=(0.08,0.88,-0.02)
+[controller_server-3] [ERROR] [1798696786.721864589] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696786.722541869] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696786.866628762] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.0000 Hz.
+[controller_server-3] [ERROR] [1798696796.916804262] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696796.917288877] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696797.422360839] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.0408 Hz
+[bt_navigator-6] [ERROR] [1798696806.721594255] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.47 #1-1 30.0s ok=False pos=0.470 yaw=0.63 start=(0.07,0.88,0.06)
+[controller_server-3] [ERROR] [1798696835.160256553] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696835.161041767] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696835.275107146] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.5263 Hz.
+[controller_server-3] [ERROR] [1798696845.325280372] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696845.325937352] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696845.421061547] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.5000 Hz
+
+TRIAL th=0.1 side=0.12 #1-2 30.0s ok=False pos=0.120 yaw=0.01 start=(-0.01,0.79,-0.25)
+[controller_server-3] [ERROR] [1798696881.623927902] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696881.624757571] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [ERROR] [1798696891.694072472] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696891.694774433] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696892.424661105] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.4085 Hz
+[bt_navigator-6] [ERROR] [1798696901.623660344] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.47 #1-2 30.0s ok=False pos=0.466 yaw=0.58 start=(0.05,0.79,-0.28)
+[controller_server-3] [ERROR] [1798696929.381271975] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696929.382068011] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696929.466273505] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6250 Hz.
+[controller_server-3] [ERROR] [1798696939.516454572] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696939.516928518] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696940.421818444] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1236 Hz
+[bt_navigator-6] [ERROR] [1798696949.371032395] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.12 #1-3 30.0s ok=False pos=0.120 yaw=-0.07 start=(0.02,0.78,0.27)
+[controller_server-3] [ERROR] [1798696960.954409625] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696960.954899475] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696961.068853340] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.6383 Hz.
+[controller_server-3] [ERROR] [1798696971.119083622] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696971.119784036] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798696971.424832458] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.4722 Hz
+[bt_navigator-6] [ERROR] [1798696980.933973099] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.47 #1-3 30.0s ok=False pos=0.426 yaw=-0.96 start=(0.02,0.78,0.20)
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.5
+[controller_server-3] [ERROR] [1798696998.299270997] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798696998.300350432] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798696998.472461088] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.5359 Hz.
+[controller_server-3] [ERROR] [1798697008.472662613] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697008.473494565] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697009.419881813] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.0753 Hz
+[bt_navigator-6] [ERROR] [1798697014.689043299] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[controller_server-3] [ERROR] [1798697036.707811874] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697036.708333592] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697036.872746107] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.8966 Hz.
+[controller_server-3] [ERROR] [1798697046.922905667] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697046.923414029] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697047.418170945] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.0833 Hz
+[bt_navigator-6] [ERROR] [1798697056.717328926] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.5 side=0.12 #2-0 30.0s ok=False pos=0.120 yaw=-0.00 start=(0.00,0.78,0.27)
+[controller_server-3] [ERROR] [1798697057.537527148] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697057.538492048] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697057.668311639] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.6207 Hz.
+[controller_server-3] [ERROR] [1798697077.470992321] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697077.471499374] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697077.665952007] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.7471 Hz.
+[controller_server-3] [ERROR] [1798697087.716182063] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697087.717097199] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697088.421584886] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.4493 Hz
+[bt_navigator-6] [ERROR] [1798697090.720728887] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[controller_server-3] [ERROR] [1798697102.301836136] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697102.302629855] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697102.465175361] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.9930 Hz.
+[controller_server-3] [ERROR] [1798697112.515339531] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697112.515799134] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697113.422427411] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1211 Hz
+[bt_navigator-6] [ERROR] [1798697122.282088295] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.5 side=0.47 #2-0 30.0s ok=False pos=0.470 yaw=0.00 start=(0.06,1.01,0.01)
+[controller_server-3] [ERROR] [1798697133.855398441] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697133.856470488] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697134.068739859] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.1813 Hz.
+[controller_server-3] [ERROR] [1798697144.168938633] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697144.169797508] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697144.425793165] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.1494 Hz
+[bt_navigator-6] [ERROR] [1798697153.895133609] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.5 side=0.12 #2-1 30.1s ok=False pos=0.120 yaw=0.00 start=(0.06,1.01,0.01)
+[controller_server-3] [ERROR] [1798697165.479075029] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697165.479944869] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697165.672927616] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.7803 Hz.
+[controller_server-3] [ERROR] [1798697175.673102355] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697175.673611054] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697176.419677759] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.3680 Hz
+[bt_navigator-6] [ERROR] [1798697185.468923495] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.5 side=0.47 #2-1 30.0s ok=False pos=0.470 yaw=0.00 start=(0.05,1.01,0.01)
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.1
+[controller_server-3] [ERROR] [1798697199.742030684] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697199.743045889] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697199.865613110] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.6154 Hz.
+[controller_server-3] [ERROR] [1798697209.915770965] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697209.917783232] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697210.422695217] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.0408 Hz
+[bt_navigator-6] [ERROR] [1798697219.731875051] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.12 #3-0 30.0s ok=False pos=0.105 yaw=0.19 start=(0.05,1.01,0.01)
+[controller_server-3] [ERROR] [1798697231.296030536] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697231.296754970] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697231.468973614] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.5359 Hz.
+[controller_server-3] [ERROR] [1798697241.519183514] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697241.519737143] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697242.426084419] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1236 Hz
+[bt_navigator-6] [ERROR] [1798697251.295429663] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.47 #3-0 30.0s ok=False pos=0.456 yaw=-0.42 start=(0.01,1.00,0.17)
+[controller_server-3] [ERROR] [1798697277.937155462] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697277.938053759] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697278.070029959] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.8496 Hz.
+[controller_server-3] [ERROR] [1798697288.120192330] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697288.120631330] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697288.417369834] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.5714 Hz
+[bt_navigator-6] [ERROR] [1798697297.936685920] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+
+TRIAL th=0.1 side=0.12 #3-1 30.0s ok=False pos=0.120 yaw=0.05 start=(-0.01,0.81,0.24)
+[controller_server-3] [ERROR] [1798697325.062431574] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697325.062828866] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697325.266031820] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.4348 Hz.
+[controller_server-3] [ERROR] [1798697335.316197838] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697335.317065389] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697335.422673494] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.1111 Hz
+
+TRIAL th=0.1 side=0.47 #3-1 30.0s ok=False pos=0.475 yaw=1.20 start=(-0.02,0.80,0.28)
+[controller_server-3] [ERROR] [1798697376.418377947] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697376.418858681] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [ERROR] [1798697386.488549429] [controller_server]: Failed to make progress
+[controller_server-3] [WARN] [1798697386.489114753] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697387.418870773] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.0989 Hz
+
+TRIAL th=0.1 side=0.12 #3-2 30.0s ok=False pos=0.118 yaw=0.02 start=(0.00,0.80,0.29)
+F[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [lifecycle_manager-7]: sending signal 'SIGINT' to process[lifecycle_manager-7]
+[INFO] [bt_navigator-6]: sending signal 'SIGINT' to process[bt_navigator-6]
+[INFO] [behavior_server-5]: sending signal 'SIGINT' to process[behavior_server-5]
+[INFO] [planner_server-4]: sending signal 'SIGINT' to process[planner_server-4]
+[INFO] [controller_server-3]: sending signal 'SIGINT' to process[controller_server-3]
+[INFO] [amcl-2]: sending signal 'SIGINT' to process[amcl-2]
+[INFO] [map_server-1]: sending signal 'SIGINT' to process[map_server-1]
+[lifecycle_manager-7] [INFO] [1798697416.436303080] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798697416.436372901] [lifecycle_manager]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager)
+[lifecycle_manager-7] [INFO] [1798697416.436401065] [lifecycle_manager]: [34m[1mTerminating bond timer...[0m[0m
+[lifecycle_manager-7] [INFO] [1798697416.503549218] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798697416.504593962] [lifecycle_manager]: Destroying lifecycle_manager
+[INFO] [map_server-1]: process has finished cleanly [pid 191307]
+[INFO] [amcl-2]: process has finished cleanly [pid 191308]
+[INFO] [behavior_server-5]: process has finished cleanly [pid 191311]
+[INFO] [controller_server-3]: process has finished cleanly [pid 191309]
+[INFO] [bt_navigator-6]: process has finished cleanly [pid 191312]
+[INFO] [lifecycle_manager-7]: process has finished cleanly [pid 191313]
+[INFO] [planner_server-4]: process has finished cleanly [pid 191310]
+
+
+=================================== FAILURES ===================================
+__________________________________ test_side ___________________________________
+
+world = <test_return_dock_gazebo.World object at 0x7cbd833188c0>
+
+    def test_side(world):
+        tf={}
+        def ontf(m):
+            for t in m.transforms: tf[(t.header.frame_id,t.child_frame_id)]=t.transform
+        world.create_subscription(TFMessage,'/robot3/tf',ontf,100)
+        def est():
+            a,b=tf[('map','odom')],tf[('odom','base_link')]
+            ya=yaw(a.rotation); c,s=math.cos(ya),math.sin(ya)
+            return (a.translation.x+c*b.translation.x-s*b.translation.y, a.translation.y+s*b.translation.x+c*b.translation.y, ya+yaw(b.rotation))
+        def go(mp,limit=30):
+            g=NavigateToPose.Goal(); g.pose.header.frame_id='map'; set_pose(g.pose.pose,mp)
+            f=world.nav.send_goal_async(g); assert wait(f.done,10); h=f.result(); assert h.accepted
+            r=h.get_result_async(); t=time.time(); ok=wait(r.done,limit); d=time.time()-t
+            if not ok: h.cancel_goal_async(); wait(r.done,10)
+            e=est(); return d, ok and r.result().status==4, math.dist(e[:2],mp[:2]), math.remainder(e[2]-mp[2],math.tau)
+        MID=(0.0,0.77,0.0)
+        go(to_map(MID)); setp('general_goal_checker.xy_goal_tolerance',0.1)
+        rows=[]
+        def trial(th,side,i):
+            p=world.pose
+            if abs(p[0])>0.6 or abs(p[1]-0.77)>0.35 or abs(p[2])>0.2:
+                go(to_map((1.0,0.77,0.0))); go(to_map(MID));
+            time.sleep(1.5); p=world.pose; sg=-1 if p[1]>0.77 else 1
+            e=est(); mp=(e[0]-sg*side*math.sin(e[2]), e[1]+sg*side*math.cos(e[2]), e[2])
+            r=go(mp); rows.append((th,side,i,*r))
+            print(f'\nTRIAL th={th} side={side} #{i} {r[0]:.1f}s ok={r[1]} pos={r[2]:.3f} yaw={r[3]:.2f} start=({p[0]:.2f},{p[1]:.2f},{p[2]:.2f})',flush=True)
+        try:
+            for block,(th,n) in enumerate([(0.5,2),(0.1,4),(0.5,2),(0.1,4)]):
+                setp('FollowPath.GoalAngleCritic.threshold_to_consider',th)
+                for i in range(n):
+>                   for side in (0.12,0.47): trial(th,side,f'{block}-{i}')
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_side.py:43: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test_side.py:34: in trial
+    go(to_map((1.0,0.77,0.0))); go(to_map(MID));
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+mp = (-2.6325362944282102, 0.9244983746860891, -0.09619039), limit = 30
+
+    def go(mp,limit=30):
+        g=NavigateToPose.Goal(); g.pose.header.frame_id='map'; set_pose(g.pose.pose,mp)
+>       f=world.nav.send_goal_async(g); assert wait(f.done,10); h=f.result(); assert h.accepted
+                                        ^^^^^^^^^^^^^^^^^^^^^^
+E       assert False
+E        +  where False = wait(done, 10)
+E        +    where done = <rclpy.task.Future object at 0x7cbd80123e00>.done
+
+test_side.py:24: AssertionError
+=========================== short test summary info ============================
+FAILED test_side.py::test_side - assert False
+======================== 1 failed in 937.81s (0:15:37) =========================

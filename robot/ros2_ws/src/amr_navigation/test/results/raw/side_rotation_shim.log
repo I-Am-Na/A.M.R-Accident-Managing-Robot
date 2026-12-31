@@ -1,0 +1,154 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /tmp/claude-1000/s/748890214411/scratchpad/probe
+plugins: launch-testing-ros-0.26.13, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-flake8-0.17.5, launch-testing-3.4.13, ament-lint-0.17.5, ament-xmllint-0.17.5, repeat-0.9.4, cov-7.1.0, colcon-core-0.21.4, anyio-4.16.0, rerunfailures-16.7, typeguard-4.1.5
+collected 1 item
+
+test_shim.py Gazebo Harmonic  |  ROS 2 Jazzy · localhost domain 81  |  robot3 + robot4
+[WARN] [1798697454.250491721] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[WARN] [1798697454.250671305] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_jr3f0kgv/lab.sdf:L1977]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_jr3f0kgv/lab.sdf:L2548]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_jr3f0kgv/lab.sdf:L2896]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_jr3f0kgv/lab.sdf:L3514]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_jr3f0kgv/lab.sdf:L4085]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_jr3f0kgv/lab.sdf:L4433]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+[INFO] [launch]: All log files can be found below ~/.ros/log/2026-12-31-15-10-57-445276-<pc>-194983
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [map_server-1]: process started with pid [194987]
+[INFO] [amcl-2]: process started with pid [194988]
+[INFO] [controller_server-3]: process started with pid [194989]
+[INFO] [planner_server-4]: process started with pid [194990]
+[INFO] [behavior_server-5]: process started with pid [194991]
+[INFO] [bt_navigator-6]: process started with pid [194992]
+[INFO] [lifecycle_manager-7]: process started with pid [194993]
+[lifecycle_manager-7] [INFO] [1798697457.524375962] [lifecycle_manager]: Creating
+[lifecycle_manager-7] [INFO] [1798697457.527104784] [lifecycle_manager]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-7] [INFO] [1798697457.821988323] [lifecycle_manager]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-7] [INFO] [1798697457.822044480] [lifecycle_manager]: [34m[1mConfiguring map_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798697457.827187632] [lifecycle_manager]: [34m[1mConfiguring amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798697457.837662882] [lifecycle_manager]: [34m[1mConfiguring controller_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798697457.875881435] [lifecycle_manager]: [34m[1mConfiguring planner_server[0m[0m
+READY [('robot3', (3.636472958147612, 0.20499863933493684, 1.1479298267410998e-05)), ('robot4', (3.636472958147612, -0.49500136066506334, 1.1479298267407639e-05))]
+[lifecycle_manager-7] [INFO] [1798697457.901570053] [lifecycle_manager]: [34m[1mConfiguring behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798697457.925134250] [lifecycle_manager]: [34m[1mConfiguring bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798697457.973992856] [lifecycle_manager]: [34m[1mActivating map_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798697458.076483787] [lifecycle_manager]: Server map_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798697458.076517607] [lifecycle_manager]: [34m[1mActivating amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798697458.179859316] [lifecycle_manager]: Server amcl connected with bond.
+[lifecycle_manager-7] [INFO] [1798697458.179913433] [lifecycle_manager]: [34m[1mActivating controller_server[0m[0m
+[amcl-2] [WARN] [1798697458.274224407] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1.070000 but the latest data is at time 1.054000, when looking up transform from frame [base_link] to frame [odom])
+[controller_server-3] [WARN] [1798697458.430834772] [controller_server]: Parameter controller_server.verbose not found
+[lifecycle_manager-7] [INFO] [1798697458.535667535] [lifecycle_manager]: Server controller_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798697458.535704948] [lifecycle_manager]: [34m[1mActivating planner_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798697460.691209625] [lifecycle_manager]: Server planner_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798697460.691256519] [lifecycle_manager]: [34m[1mActivating behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798697460.794275297] [lifecycle_manager]: Server behavior_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798697460.794321511] [lifecycle_manager]: [34m[1mActivating bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798697460.929675409] [lifecycle_manager]: Server bt_navigator connected with bond.
+[lifecycle_manager-7] [INFO] [1798697460.929727116] [lifecycle_manager]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-7] [INFO] [1798697460.929736188] [lifecycle_manager]: [34m[1mCreating bond timer...[0m[0m
+[controller_server-3] [WARN] [1798697464.299449517] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798697464.299495807] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798697466.637166061] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697466.655395819] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697466.705324462] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697466.755436218] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697466.808396078] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697466.855458181] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697466.905626962] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798697466.905690301] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798697466.907198119] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697467.000060144] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.5000 Hz.
+[controller_server-3] [WARN] [1798697467.147065940] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.155821122] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.207124215] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.256252714] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.306270507] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.356074085] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.516436514] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.555942586] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.608502378] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.657244263] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.706022771] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.757607565] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697467.806218441] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798697467.806264597] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798697467.807553811] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798697468.540204793] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.3928 Hz
+[controller_server-3] [WARN] [1798697468.676728918] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697468.715869650] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697468.765179525] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697468.815553763] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697468.865586909] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697468.915255162] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697468.965541041] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798697468.965588539] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798697468.967372754] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697469.115959167] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697469.134697356] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697469.184679532] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697469.235274297] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697469.284962186] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697469.335055822] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798697469.384940781] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798697469.384984787] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798697469.386436973] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798697469.699655675] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798697469.699761223] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798697469.699770470] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798697491.272534360] [controller_server]: Parameter general_goal_checker.xy_goal_tolerance not found
+PARAM general_goal_checker.xy_goal_tolerance Double value is: 0.1
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.5
+
+TRIAL shim side=0.12 #0 3.7s ok=True pos=0.080 yaw=0.21 startyaw=0.14
+
+TRIAL shim side=0.47 #0 4.7s ok=True pos=0.096 yaw=0.26 startyaw=0.12
+
+TRIAL shim side=0.12 #1 4.0s ok=True pos=0.111 yaw=0.22 startyaw=0.11
+
+TRIAL shim side=0.47 #1 4.5s ok=True pos=0.094 yaw=0.18 startyaw=0.14
+PARAM FollowPath.GoalAngleCritic.threshold_to_consider Double value is: 0.1
+
+TRIAL shim+A side=0.12 #0 4.4s ok=True pos=0.081 yaw=0.20 startyaw=0.18
+
+TRIAL shim+A side=0.47 #0 6.7s ok=True pos=0.111 yaw=0.25 startyaw=-0.17
+
+TRIAL shim+A side=0.12 #1 4.5s ok=True pos=0.117 yaw=-0.23 startyaw=-0.13
+
+TRIAL shim+A side=0.47 #1 5.7s ok=True pos=0.094 yaw=0.19 startyaw=0.19
+.[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [lifecycle_manager-7]: sending signal 'SIGINT' to process[lifecycle_manager-7]
+[INFO] [bt_navigator-6]: sending signal 'SIGINT' to process[bt_navigator-6]
+[INFO] [behavior_server-5]: sending signal 'SIGINT' to process[behavior_server-5]
+[INFO] [planner_server-4]: sending signal 'SIGINT' to process[planner_server-4]
+[INFO] [controller_server-3]: sending signal 'SIGINT' to process[controller_server-3]
+[INFO] [amcl-2]: sending signal 'SIGINT' to process[amcl-2]
+[INFO] [map_server-1]: sending signal 'SIGINT' to process[map_server-1]
+[lifecycle_manager-7] [INFO] [1798697657.635664016] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798697657.635918138] [lifecycle_manager]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager)
+[lifecycle_manager-7] [INFO] [1798697657.635943693] [lifecycle_manager]: [34m[1mTerminating bond timer...[0m[0m
+[lifecycle_manager-7] [INFO] [1798697657.700787370] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798697657.700976526] [lifecycle_manager]: Destroying lifecycle_manager
+[INFO] [map_server-1]: process has finished cleanly [pid 194987]
+[INFO] [amcl-2]: process has finished cleanly [pid 194988]
+[INFO] [behavior_server-5]: process has finished cleanly [pid 194991]
+[INFO] [bt_navigator-6]: process has finished cleanly [pid 194992]
+[INFO] [lifecycle_manager-7]: process has finished cleanly [pid 194993]
+[INFO] [controller_server-3]: process has finished cleanly [pid 194989]
+[INFO] [planner_server-4]: process has finished cleanly [pid 194990]
+
+
+======================== 1 passed in 205.70s (0:03:25) =========================

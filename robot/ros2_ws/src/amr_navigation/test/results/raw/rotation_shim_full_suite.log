@@ -1,0 +1,765 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- ~/venvs/rokey_venv/bin/python3
+rootdir: ~/A.M.R-Accident-Managing-Robot/robot/ros2_ws/src/amr_navigation
+plugins: launch-testing-ros-0.26.13, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-flake8-0.17.5, launch-testing-3.4.13, ament-lint-0.17.5, ament-xmllint-0.17.5, repeat-0.9.4, cov-7.1.0, colcon-core-0.21.4, anyio-4.16.0, rerunfailures-16.7, typeguard-4.1.5
+collecting ... collected 4 items
+
+test/gazebo/test_return_dock_gazebo.py::test_waits_for_approval_then_returns_and_docks Gazebo Harmonic  |  ROS 2 Jazzy · localhost domain 81  |  robot3 + robot4
+[WARN] [1798700510.729197250] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[WARN] [1798700510.729444220] [kdl_parser]: The root link base_link has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_wmrl_4l5/lab.sdf:L1977]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_wmrl_4l5/lab.sdf:L2548]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot3"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_wmrl_4l5/lab.sdf:L2896]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="imu_link"]/sensor[@name="imu"]/gz_frame_id:/tmp/tb4_lab_wmrl_4l5/lab.sdf:L3514]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="oakd_rgb_camera_frame"]/sensor[@name="rgbd_camera"]/gz_frame_id:/tmp/tb4_lab_wmrl_4l5/lab.sdf:L4085]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/world[@name="amr_track"]/model[@name="robot4"]/link[@name="rplidar_link"]/sensor[@name="rplidar"]/gz_frame_id:/tmp/tb4_lab_wmrl_4l5/lab.sdf:L4433]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+pci id for fd 53: 10de:2820, driver (null)
+pci id for fd 54: 10de:2820, driver (null)
+libEGL warning: egl: failed to create dri2 screen
+libEGL warning: pci id for fd 51: 10de:2820, driver (null)
+
+[INFO] [launch]: All log files can be found below ~/.ros/log/2026-12-31-16-01-53-892071-<pc>-206331
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [map_server-1]: process started with pid [206334]
+[INFO] [amcl-2]: process started with pid [206335]
+[INFO] [controller_server-3]: process started with pid [206336]
+[INFO] [planner_server-4]: process started with pid [206337]
+[INFO] [behavior_server-5]: process started with pid [206338]
+[INFO] [bt_navigator-6]: process started with pid [206339]
+[INFO] [lifecycle_manager-7]: process started with pid [206340]
+[lifecycle_manager-7] [INFO] [1798700513.969931373] [lifecycle_manager]: Creating
+[lifecycle_manager-7] [INFO] [1798700513.973199519] [lifecycle_manager]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+READY [('robot3', (3.636472958147612, 0.20499863933493684, 1.1479298267410998e-05)), ('robot4', (3.636472958147612, -0.49500136066506334, 1.1479298267407639e-05))]
+[lifecycle_manager-7] [INFO] [1798700514.987318681] [lifecycle_manager]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-7] [INFO] [1798700514.987370118] [lifecycle_manager]: [34m[1mConfiguring map_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798700514.993204623] [lifecycle_manager]: [34m[1mConfiguring amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798700515.004039699] [lifecycle_manager]: [34m[1mConfiguring controller_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798700515.041614478] [lifecycle_manager]: [34m[1mConfiguring planner_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798700515.073158248] [lifecycle_manager]: [34m[1mConfiguring behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798700515.369534546] [lifecycle_manager]: [34m[1mConfiguring bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798700515.426769475] [lifecycle_manager]: [34m[1mActivating map_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798700515.530236104] [lifecycle_manager]: Server map_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798700515.530277002] [lifecycle_manager]: [34m[1mActivating amcl[0m[0m
+[lifecycle_manager-7] [INFO] [1798700515.633526684] [lifecycle_manager]: Server amcl connected with bond.
+[lifecycle_manager-7] [INFO] [1798700515.633562448] [lifecycle_manager]: [34m[1mActivating controller_server[0m[0m
+[amcl-2] [WARN] [1798700515.752396026] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 2.099000 but the latest data is at time 2.074000, when looking up transform from frame [base_link] to frame [odom])
+[controller_server-3] [WARN] [1798700515.884604713] [controller_server]: Parameter controller_server.verbose not found
+[lifecycle_manager-7] [INFO] [1798700515.989424457] [lifecycle_manager]: Server controller_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798700515.989466701] [lifecycle_manager]: [34m[1mActivating planner_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798700518.094015101] [lifecycle_manager]: Server planner_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798700518.094050018] [lifecycle_manager]: [34m[1mActivating behavior_server[0m[0m
+[lifecycle_manager-7] [INFO] [1798700518.198017730] [lifecycle_manager]: Server behavior_server connected with bond.
+[lifecycle_manager-7] [INFO] [1798700518.198055732] [lifecycle_manager]: [34m[1mActivating bt_navigator[0m[0m
+[lifecycle_manager-7] [INFO] [1798700518.333740274] [lifecycle_manager]: Server bt_navigator connected with bond.
+[lifecycle_manager-7] [INFO] [1798700518.333792485] [lifecycle_manager]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-7] [INFO] [1798700518.333812832] [lifecycle_manager]: [34m[1mCreating bond timer...[0m[0m
+[controller_server-3] [WARN] [1798700521.775635297] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798700521.775685098] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[controller_server-3] [WARN] [1798700523.903565585] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700523.933688536] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700523.981689294] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.031417537] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.081802708] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.131427662] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.181734066] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700524.181799294] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700524.184315822] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700524.285790075] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.285882659] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.9890 Hz.
+[controller_server-3] [WARN] [1798700524.292014964] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.341495533] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.391674051] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.441675725] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.491926250] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700524.541453273] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700524.541495725] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700524.544109838] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700524.995940506] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.2676 Hz
+[controller_server-3] [WARN] [1798700525.032456299] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.074838016] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.124239939] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.171910351] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.220497324] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.271344833] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.320603533] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700525.320650300] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700525.321957151] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700525.476100191] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.476249427] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.0922 Hz.
+[controller_server-3] [WARN] [1798700525.486728695] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.536511583] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.587001246] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.634385273] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700525.684050469] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700525.684097116] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700525.686654041] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700526.005683039] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700526.005831985] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700526.005846313] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700531.087349093] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.120836563] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.171199716] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.220897788] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.272213184] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.322984696] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.375931101] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700531.376016066] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700531.378594987] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700531.455370201] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.455457556] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6667 Hz.
+[controller_server-3] [WARN] [1798700531.462826591] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.515017899] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.562200508] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.612352934] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.661336390] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700531.711672996] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700531.711725272] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700531.714228708] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700531.725385449] [behavior_server]: Collision Ahead - Exiting DriveOnHeading
+[behavior_server-5] [WARN] [1798700531.725410490] [behavior_server]: backup failed
+[behavior_server-5] [WARN] [1798700531.725416875] [behavior_server]: [backup] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700531.995780977] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.0000 Hz
+[controller_server-3] [WARN] [1798700532.036766319] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.070705642] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.120877957] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.171573742] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.222112024] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.272267946] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.320616567] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700532.320661628] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700532.321927090] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700532.472666113] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.472770033] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.2464 Hz.
+[controller_server-3] [WARN] [1798700532.479194120] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.528656977] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.579027720] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.628808453] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700532.678859624] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700532.678925871] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700532.680765810] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700532.995348562] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700532.995403840] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700532.995414028] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700538.081344393] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.114180465] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.162972355] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.210674767] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.261005261] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.310542000] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.361150908] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700538.361201406] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700538.363719666] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700538.461417721] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.461509079] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6279 Hz.
+[controller_server-3] [WARN] [1798700538.468837666] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.517273389] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.569908485] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.617150392] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.667017451] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700538.717110554] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700538.717158738] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700538.718401992] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700538.735118309] [behavior_server]: Collision Ahead - Exiting DriveOnHeading
+[behavior_server-5] [WARN] [1798700538.735151434] [behavior_server]: backup failed
+[behavior_server-5] [WARN] [1798700538.735159507] [behavior_server]: [backup] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700538.995681173] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.1667 Hz
+[controller_server-3] [WARN] [1798700539.034074607] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.071548680] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.120562897] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.170706772] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.220827706] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.270330276] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.320584935] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700539.320629254] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700539.321992488] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700539.484360690] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.484458965] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.7114 Hz.
+[controller_server-3] [WARN] [1798700539.492370198] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.540505075] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.590449734] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700539.640344628] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700539.640388944] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700539.641667632] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700540.055216364] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700540.055259888] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700540.055265043] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700545.262270209] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.270362298] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.321085668] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.373140017] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.424337716] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.472982741] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.522558476] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700545.522603268] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700545.523844726] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700545.664340225] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.664426424] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.7519 Hz.
+[controller_server-3] [WARN] [1798700545.672507886] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.723562328] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.770983117] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.820457141] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700545.869814289] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700545.869857099] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700545.872270700] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-6] [WARN] [1798700545.894679924] [bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-6] [ERROR] [1798700545.894856053] [bt_navigator]: Goal failed
+ERROR
+test/gazebo/test_return_dock_gazebo.py::test_wrong_event_does_not_move_robot [controller_server-3] [WARN] [1798700545.967739870] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.008851993] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.057974196] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.108621559] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.157516115] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.208078248] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.258126227] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700546.258181166] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700546.259512117] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700546.482898260] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.483004235] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.7619 Hz.
+[controller_server-3] [WARN] [1798700546.489258424] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.539034365] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700546.588800766] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700546.588863841] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700546.590225603] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700546.993157511] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.5641 Hz
+[controller_server-3] [WARN] [1798700547.028310162] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.067712834] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.120249291] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.167863854] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.218342727] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.268200974] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.317795761] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700547.317841914] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700547.319224449] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700547.468167910] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.468264538] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.3529 Hz.
+[controller_server-3] [WARN] [1798700547.474876090] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.524801608] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.573971532] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.624189391] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700547.674250360] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700547.674292875] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700547.675715697] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700548.092432722] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700548.092488156] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700548.092498734] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700553.290820982] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.307336461] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.357727885] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.408217012] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.457519953] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.509612531] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.561098672] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700553.561162592] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700553.562492840] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700553.664651552] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.664744300] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.1951 Hz.
+[controller_server-3] [WARN] [1798700553.674170834] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.724160143] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.776162838] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.822208729] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.872135996] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700553.920308540] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700553.920354311] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700553.921701664] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700553.932444473] [behavior_server]: Collision Ahead - Exiting DriveOnHeading
+[behavior_server-5] [WARN] [1798700553.932479652] [behavior_server]: backup failed
+[behavior_server-5] [WARN] [1798700553.932488620] [behavior_server]: [backup] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700554.071402955] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.071518724] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6667 Hz.
+[controller_server-3] [WARN] [1798700554.080694259] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.127299349] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.178025882] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.227081449] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.277630056] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.328357628] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700554.328403965] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700554.329740795] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700554.483636207] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.483732027] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.0922 Hz.
+[controller_server-3] [WARN] [1798700554.490389197] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.540193341] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.589677173] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.640183954] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700554.689742402] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700554.689788003] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700554.690999272] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700555.102466970] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700555.102503062] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700555.102507808] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700560.294630814] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.317280169] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.368474479] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.417442689] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.467382934] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.517158292] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.566950542] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700560.566994021] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700560.568373050] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700560.669449408] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.669543796] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.4943 Hz.
+[controller_server-3] [WARN] [1798700560.675228945] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.724351366] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.775961553] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.825515143] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.875276503] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700560.924552723] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700560.924597740] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700560.925947501] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700560.942382520] [behavior_server]: Collision Ahead - Exiting DriveOnHeading
+[behavior_server-5] [WARN] [1798700560.942417399] [behavior_server]: backup failed
+[behavior_server-5] [WARN] [1798700560.942426511] [behavior_server]: [backup] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700561.069105875] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.069193037] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8571 Hz.
+[controller_server-3] [WARN] [1798700561.074684794] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.124250878] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.174804743] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.225441903] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.274854645] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.324305840] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700561.324354702] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700561.325641791] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700561.482474131] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.482585735] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.1429 Hz.
+[controller_server-3] [WARN] [1798700561.488990525] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.539110572] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.588806036] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.638820426] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700561.690719365] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700561.690766135] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700561.692021411] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700562.112381439] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700562.112440520] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700562.112446249] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700567.192252335] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.227564903] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.278375799] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.327710459] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.378545014] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.428239321] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.478121669] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700567.478167680] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700567.480479964] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700567.668858612] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.668954241] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.6818 Hz.
+[controller_server-3] [WARN] [1798700567.677495613] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.727270631] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.778544158] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.826981338] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700567.827037529] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700567.828422698] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-6] [WARN] [1798700567.851854189] [bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-6] [ERROR] [1798700567.851980381] [bt_navigator]: Goal failed
+ERROR
+test/gazebo/test_return_dock_gazebo.py::test_safe_hold_stops_robot_until_new_approval [controller_server-3] [WARN] [1798700567.913421381] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700567.952972564] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.002498324] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.051888532] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.100458229] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.150090854] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.199741274] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700568.199787412] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700568.201151207] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700568.284169794] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.284266705] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4928 Hz.
+[controller_server-3] [WARN] [1798700568.291413132] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.342032664] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.391141985] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.440142869] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.490811210] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700568.540309317] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700568.540355400] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700568.541633063] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700568.994530916] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.2676 Hz
+[controller_server-3] [WARN] [1798700569.031827283] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.069565439] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.119807979] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.169918756] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.219700043] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.269576349] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.319309781] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700569.319361623] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700569.321094126] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700569.472430372] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.472523449] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.1942 Hz.
+[controller_server-3] [WARN] [1798700569.480669593] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.529124406] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.579562152] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.628458056] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700569.678377458] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700569.678443212] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700569.679771062] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700569.994037603] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700569.994077822] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700569.994082617] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700575.494729301] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.509407787] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.559133202] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.609764523] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.659285274] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.709514661] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.759194948] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700575.759234670] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700575.760542049] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700575.860538973] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.860627461] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.4943 Hz.
+[controller_server-3] [WARN] [1798700575.866577870] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.916271238] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700575.966306133] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700576.016407707] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700576.066323040] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700576.139256064] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700576.139322122] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700576.140618261] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700576.153901754] [behavior_server]: Collision Ahead - Exiting DriveOnHeading
+[behavior_server-5] [WARN] [1798700576.153935250] [behavior_server]: backup failed
+[behavior_server-5] [WARN] [1798700576.153942849] [behavior_server]: [backup] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700576.994455603] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.2180 Hz
+[controller_server-3] [WARN] [1798700577.053068873] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.069865829] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.119393055] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.169561621] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.219776610] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.269279785] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.319596146] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700577.319641056] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700577.320994681] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700577.461164043] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.461248645] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.8740 Hz.
+[controller_server-3] [WARN] [1798700577.467660830] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.516689954] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.566369945] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.619238850] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700577.667120049] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700577.667161063] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700577.668527343] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700578.084110029] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700578.084159042] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700578.084169484] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700583.172518905] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.199722447] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.249153742] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.302447456] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.350817434] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.400266001] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.451180102] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700583.451240750] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700583.452460614] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700583.686706031] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.686848273] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.4843 Hz.
+[controller_server-3] [WARN] [1798700583.697143196] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.745222056] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700583.793286974] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700583.793344963] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700583.794903214] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700583.813917639] [behavior_server]: Collision Ahead - Exiting DriveOnHeading
+[behavior_server-5] [WARN] [1798700583.813950344] [behavior_server]: backup failed
+[behavior_server-5] [WARN] [1798700583.813958979] [behavior_server]: [backup] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700583.994437627] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.2112 Hz
+[controller_server-3] [WARN] [1798700584.062893418] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.069146185] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.119328717] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.171235026] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.227182904] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.270515250] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.319901064] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700584.319945290] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700584.321300399] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700584.461701875] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.461791675] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.8125 Hz.
+[controller_server-3] [WARN] [1798700584.468874466] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.517874731] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.567887235] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.617510314] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700584.667983894] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700584.668041069] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700584.669541593] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700584.984133407] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700584.984177229] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700584.984182693] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700590.482872747] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.499743358] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.549573665] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.599983725] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.649472613] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.699143163] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.750360458] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700590.750411666] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700590.751717693] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700590.859664536] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.859749073] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.4167 Hz.
+[controller_server-3] [WARN] [1798700590.866112228] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.915315424] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700590.965174499] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.016697164] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.065152347] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700591.065193886] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700591.066501093] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700591.092216909] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.129734401] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.182365295] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.229594392] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.279793202] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.329090809] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.379699453] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700591.379756740] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700591.381078246] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[bt_navigator-6] [WARN] [1798700591.403388899] [bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-6] [ERROR] [1798700591.403482826] [bt_navigator]: Goal failed
+ERROR
+test/gazebo/test_return_dock_gazebo.py::test_blocked_return_fails_without_hitting_barrier [controller_server-3] [WARN] [1798700591.476269778] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.512951261] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.563265449] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.613159200] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.662869225] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.714480553] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.762441897] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700591.762484390] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700591.763813444] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700591.879674886] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.879779403] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.8039 Hz.
+[controller_server-3] [WARN] [1798700591.886571518] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.935162044] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700591.985257070] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700592.035395213] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700592.086210756] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700592.086261965] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700592.087582752] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700592.998044207] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1236 Hz
+[controller_server-3] [WARN] [1798700593.034894435] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.072399593] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.122610319] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.173163404] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.222742906] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.272979385] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.322864989] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700593.322911548] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700593.324266384] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700593.474892396] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.474982122] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.2993 Hz.
+[controller_server-3] [WARN] [1798700593.483988555] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.530932156] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.581355729] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.631224097] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700593.681553252] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700593.681605275] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700593.682911557] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700594.097412196] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700594.097460186] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700594.097465997] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700599.299186333] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.312098666] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.364125514] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.413069207] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.463296821] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.513245789] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.563033048] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700599.563078168] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700599.564435952] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700599.663409948] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.663501090] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6279 Hz.
+[controller_server-3] [WARN] [1798700599.669601549] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.720295463] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.769397805] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.819398692] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.869301263] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700599.919270912] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700599.919319008] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700599.920608129] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700599.937434605] [behavior_server]: Collision Ahead - Exiting DriveOnHeading
+[behavior_server-5] [WARN] [1798700599.937472117] [behavior_server]: backup failed
+[behavior_server-5] [WARN] [1798700599.937480740] [behavior_server]: [backup] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700600.080590165] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.080766168] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6250 Hz.
+[controller_server-3] [WARN] [1798700600.088232532] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.136602461] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.186451623] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.238325124] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.287943725] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.337013861] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700600.337059410] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700600.338284027] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700600.484162898] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.484273154] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.9365 Hz.
+[controller_server-3] [WARN] [1798700600.491298326] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.540421983] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.591453273] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.640316203] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700600.690486809] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700600.690538252] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700600.691879024] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[behavior_server-5] [WARN] [1798700601.307444619] [behavior_server]: Collision Ahead - Exiting Spin
+[behavior_server-5] [WARN] [1798700601.307496298] [behavior_server]: spin failed
+[behavior_server-5] [WARN] [1798700601.307507502] [behavior_server]: [spin] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700606.703346777] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700606.723095901] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700606.776298255] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700606.827321048] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700606.873197199] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700606.923350849] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700606.973263609] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700606.973308549] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700606.974638182] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[controller_server-3] [WARN] [1798700607.068199902] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.5000 Hz.
+[controller_server-3] [WARN] [1798700607.215189290] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.223721643] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.275721739] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.323705959] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.374757703] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.554492714] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.574061628] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.626138287] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.674026599] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.723623338] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.774169552] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [WARN] [1798700607.824404038] [controller_server]: Optimizer fail to compute path
+[controller_server-3] [ERROR] [1798700607.824452226] [controller_server]: Controller patience exceeded
+[controller_server-3] [WARN] [1798700607.825744157] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[INFO] [1798700635.507286490] [return_dock_node]: RETURN_DOCK ACCEPTED: returning
+[planner_server-4] [WARN] [1798700662.168853321] [planner_server]: GridBased plugin failed to plan from (-3.62, -0.52) to (-0.50, 0.15): "Failed to create plan with tolerance of: 0.500000"
+[planner_server-4] [WARN] [1798700662.168889404] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700662.999158106] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.2346 Hz
+[controller_server-3] [WARN] [1798700664.319826129] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 30.3030 Hz.
+[planner_server-4] [WARN] [1798700690.679072379] [planner_server]: GridBased plugin failed to plan from (-3.49, 0.79) to (-0.50, 0.15): "Failed to create plan with tolerance of: 0.500000"
+[planner_server-4] [WARN] [1798700690.679132183] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700690.999116797] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.3333 Hz
+[planner_server-4] [WARN] [1798700717.658707558] [planner_server]: GridBased plugin failed to plan from (-3.54, -0.54) to (-0.50, 0.15): "Failed to create plan with tolerance of: 0.500000"
+[planner_server-4] [WARN] [1798700717.658743594] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700717.999360013] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.1250 Hz
+[planner_server-4] [WARN] [1798700744.658941942] [planner_server]: GridBased plugin failed to plan from (-3.57, 0.81) to (-0.50, 0.15): "Failed to create plan with tolerance of: 0.500000"
+[planner_server-4] [WARN] [1798700744.659009641] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[planner_server-4] [WARN] [1798700744.999263714] [planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.1250 Hz
+[INFO] [1798700755.509235715] [return_dock_node]: RETURN_DOCK FAILED: return_timeout
+
+경로 막힘 -> 실패 보고 120.0초, return_timeout
+벽과 가장 가까울 때 로봇 중심까지 1.81 m
+PASSED[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [lifecycle_manager-7]: sending signal 'SIGINT' to process[lifecycle_manager-7]
+[INFO] [bt_navigator-6]: sending signal 'SIGINT' to process[bt_navigator-6]
+[INFO] [behavior_server-5]: sending signal 'SIGINT' to process[behavior_server-5]
+[INFO] [planner_server-4]: sending signal 'SIGINT' to process[planner_server-4]
+[INFO] [controller_server-3]: sending signal 'SIGINT' to process[controller_server-3]
+[INFO] [amcl-2]: sending signal 'SIGINT' to process[amcl-2]
+[INFO] [map_server-1]: sending signal 'SIGINT' to process[map_server-1]
+[lifecycle_manager-7] [INFO] [1798700759.961765356] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798700759.961890078] [lifecycle_manager]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager)
+[lifecycle_manager-7] [INFO] [1798700759.961922892] [lifecycle_manager]: [34m[1mTerminating bond timer...[0m[0m
+[lifecycle_manager-7] [INFO] [1798700760.026908007] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-7] [INFO] [1798700760.027700879] [lifecycle_manager]: Destroying lifecycle_manager
+[INFO] [amcl-2]: process has finished cleanly [pid 206335]
+[INFO] [map_server-1]: process has finished cleanly [pid 206334]
+[INFO] [behavior_server-5]: process has finished cleanly [pid 206338]
+[INFO] [planner_server-4]: process has finished cleanly [pid 206337]
+[INFO] [bt_navigator-6]: process has finished cleanly [pid 206339]
+[INFO] [lifecycle_manager-7]: process has finished cleanly [pid 206340]
+[INFO] [controller_server-3]: process has finished cleanly [pid 206336]
+
+
+==================================== ERRORS ====================================
+_______ ERROR at setup of test_waits_for_approval_then_returns_and_docks _______
+
+world = <test_return_dock_gazebo.World object at 0x702984535be0>
+
+    @pytest.fixture
+    def at_site(world):
+        """로봇을 사고 지점에 세우고, 배치 명령까지 받은 새 노드를 준비한다."""
+>       world.drive_to(SITE)
+
+test/gazebo/test_return_dock_gazebo.py:199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_return_dock_gazebo.World object at 0x702984535be0>
+pose = (0.0, 1.0, 0.0)
+
+    def drive_to(self, pose):
+        """시험 준비용 이동. 시험 대상 노드를 거치지 않고 Nav2에 직접 요청한다."""
+        goal = NavigateToPose.Goal()
+        goal.pose.header.frame_id = 'map'
+        set_pose(goal.pose.pose, to_map(pose))
+        sent = self.nav.send_goal_async(goal)
+        assert wait(sent.done, 10.0) and sent.result().accepted
+        result = sent.result().get_result_async()
+        assert wait(result.done, 120.0), '사고 지점 이동 시간 초과'
+>       assert result.result().status == GoalStatus.STATUS_SUCCEEDED
+E       AssertionError: assert 6 == 4
+E        +  where 6 = nav2_msgs.action.NavigateToPose_GetResult_Response(status=6, result=nav2_msgs.action.NavigateToPose_Result(error_code=104, error_msg='')).status
+E        +    where nav2_msgs.action.NavigateToPose_GetResult_Response(status=6, result=nav2_msgs.action.NavigateToPose_Result(error_code=104, error_msg='')) = result()
+E        +      where result = <rclpy.task.Future object at 0x7029844aba10>.result
+E        +  and   4 = GoalStatus.STATUS_SUCCEEDED
+
+test/gazebo/test_return_dock_gazebo.py:151: AssertionError
+____________ ERROR at setup of test_wrong_event_does_not_move_robot ____________
+
+world = <test_return_dock_gazebo.World object at 0x702984535be0>
+
+    @pytest.fixture
+    def at_site(world):
+        """로봇을 사고 지점에 세우고, 배치 명령까지 받은 새 노드를 준비한다."""
+>       world.drive_to(SITE)
+
+test/gazebo/test_return_dock_gazebo.py:199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_return_dock_gazebo.World object at 0x702984535be0>
+pose = (0.0, 1.0, 0.0)
+
+    def drive_to(self, pose):
+        """시험 준비용 이동. 시험 대상 노드를 거치지 않고 Nav2에 직접 요청한다."""
+        goal = NavigateToPose.Goal()
+        goal.pose.header.frame_id = 'map'
+        set_pose(goal.pose.pose, to_map(pose))
+        sent = self.nav.send_goal_async(goal)
+        assert wait(sent.done, 10.0) and sent.result().accepted
+        result = sent.result().get_result_async()
+        assert wait(result.done, 120.0), '사고 지점 이동 시간 초과'
+>       assert result.result().status == GoalStatus.STATUS_SUCCEEDED
+E       AssertionError: assert 6 == 4
+E        +  where 6 = nav2_msgs.action.NavigateToPose_GetResult_Response(status=6, result=nav2_msgs.action.NavigateToPose_Result(error_code=104, error_msg='')).status
+E        +    where nav2_msgs.action.NavigateToPose_GetResult_Response(status=6, result=nav2_msgs.action.NavigateToPose_Result(error_code=104, error_msg='')) = result()
+E        +      where result = <rclpy.task.Future object at 0x70298456e690>.result
+E        +  and   4 = GoalStatus.STATUS_SUCCEEDED
+
+test/gazebo/test_return_dock_gazebo.py:151: AssertionError
+_______ ERROR at setup of test_safe_hold_stops_robot_until_new_approval ________
+
+world = <test_return_dock_gazebo.World object at 0x702984535be0>
+
+    @pytest.fixture
+    def at_site(world):
+        """로봇을 사고 지점에 세우고, 배치 명령까지 받은 새 노드를 준비한다."""
+>       world.drive_to(SITE)
+
+test/gazebo/test_return_dock_gazebo.py:199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_return_dock_gazebo.World object at 0x702984535be0>
+pose = (0.0, 1.0, 0.0)
+
+    def drive_to(self, pose):
+        """시험 준비용 이동. 시험 대상 노드를 거치지 않고 Nav2에 직접 요청한다."""
+        goal = NavigateToPose.Goal()
+        goal.pose.header.frame_id = 'map'
+        set_pose(goal.pose.pose, to_map(pose))
+        sent = self.nav.send_goal_async(goal)
+        assert wait(sent.done, 10.0) and sent.result().accepted
+        result = sent.result().get_result_async()
+        assert wait(result.done, 120.0), '사고 지점 이동 시간 초과'
+>       assert result.result().status == GoalStatus.STATUS_SUCCEEDED
+E       AssertionError: assert 6 == 4
+E        +  where 6 = nav2_msgs.action.NavigateToPose_GetResult_Response(status=6, result=nav2_msgs.action.NavigateToPose_Result(error_code=104, error_msg='')).status
+E        +    where nav2_msgs.action.NavigateToPose_GetResult_Response(status=6, result=nav2_msgs.action.NavigateToPose_Result(error_code=104, error_msg='')) = result()
+E        +      where result = <rclpy.task.Future object at 0x70297c533890>.result
+E        +  and   4 = GoalStatus.STATUS_SUCCEEDED
+
+test/gazebo/test_return_dock_gazebo.py:151: AssertionError
+=========================== short test summary info ============================
+ERROR test/gazebo/test_return_dock_gazebo.py::test_waits_for_approval_then_returns_and_docks
+ERROR test/gazebo/test_return_dock_gazebo.py::test_wrong_event_does_not_move_robot
+ERROR test/gazebo/test_return_dock_gazebo.py::test_safe_hold_stops_robot_until_new_approval
+=================== 1 passed, 3 errors in 250.89s (0:04:10) ====================

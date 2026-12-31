@@ -1,0 +1,12 @@
+[INFO] [1798706249.646419339] [robot3.bt_navigator]: Begin navigating from current location (-0.39, 0.02) to (-2.12, 0.83)
+[INFO] [1798706249.667265732] [robot3.controller_server]: Received a goal, begin computing control effort.
+[INFO] [1798706259.267510084] [robot3.controller_server]: Reached the goal!
+[INFO] [1798706259.296705354] [robot3.bt_navigator]: Goal succeeded
+[INFO] [1798706555.428114957] [return_dock_node]: RETURN_DOCK FAILED: safe_hold
+[INFO] [1798706590.777931674] [return_dock_node]: RETURN_DOCK FAILED: safe_hold
+[INFO] [1798706904.332653335] [return_dock_node]: RETURN_DOCK ACCEPTED: returning
+[INFO] [1798706904.333781613] [robot3.bt_navigator]: Begin navigating from current location (-1.97, 0.73) to (-0.59, 0.04)
+[INFO] [1798706904.354385822] [robot3.controller_server]: Received a goal, begin computing control effort.
+[INFO] [1798706917.254621730] [robot3.controller_server]: Reached the goal!
+[INFO] [1798706917.284038889] [robot3.bt_navigator]: Goal succeeded
+[INFO] [1798706939.283973955] [return_dock_node]: RETURN_DOCK ARRIVED: docked
