@@ -9,11 +9,12 @@
 <package format="3">
   <name>amr_navigation</name>
   <version>0.1.0</version>
-  <description>A.M.R 갓길 구간 주행 (Nav2)</description>
+  <description>A.M.R 갓길 구간 주행 (Nav2), R1 대피 유도, 복귀·도킹</description>
   <maintainer email="todo@example.com">Team A3B3 AMR</maintainer>
   <license>TODO</license>
 
   <exec_depend>action_msgs</exec_depend>
+  <exec_depend>builtin_interfaces</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>irobot_create_msgs</exec_depend>

@@ -2,7 +2,7 @@
 ===============================================================================
 [파일 역할]    amr_navigation 설치 목록과 실행 명령 등록
 [소속 파트]    robot
-[핵심 로직]    launch/config 설치, 노드 2개(주행, 카메라 위치 보정) 실행 명령 등록
+[핵심 로직]    launch/config 설치, 노드 4개(주행, 카메라 위치 보정, R1 대피 유도, 복귀·도킹) 실행 명령 등록
 [입출력 계약]  없음
 [의존성/참고]  package.xml
 ===============================================================================
@@ -34,6 +34,8 @@ setup(
         'console_scripts': [
             'line_tracker_node = amr_navigation.line_tracker_node:main',
             'patrol_and_deploy_node = amr_navigation.patrol_and_deploy_node:main',
+            'evac_evade_node = amr_navigation.evac_evade_node:main',
+            'return_dock_node = amr_navigation.return_dock_node:main',
         ],
     },
 )

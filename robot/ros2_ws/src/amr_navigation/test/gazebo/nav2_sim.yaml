@@ -1,0 +1,47 @@
+# =============================================================================
+# [파일 역할]    Gazebo 시험용 Nav2 설정. nav2_bringup 기본값에서 바꿀 값만 적는다
+# [소속 파트]    robot (시험 전용. 실제 로봇 설정으로 쓰지 않는다)
+# [핵심 로직]    시뮬레이터 프레임(base_link)·속도 형식(TwistStamped)·좁은 트랙에 맞춘다
+# [입출력 계약]  - Input : 없음 / - Output: nav2_sim.launch.py가 읽는 파라미터
+# [의존성/참고]  nav2_bringup/params/nav2_params.yaml, AMR_Gazebo DRIVE.md
+# =============================================================================
+/**:
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true  # 시뮬레이터 DRIVE.md: 실기에서 확인한 cmd_vel 형식
+
+amcl:
+  ros__parameters:
+    base_frame_id: base_link
+    laser_max_range: 12.0
+    update_min_d: 0.10  # 짧은 트랙이라 자주 보정해야 도착 오차가 쌓이지 않는다
+    update_min_a: 0.10
+
+controller_server:
+  ros__parameters:
+    general_goal_checker:
+      # 0.10이면 옆으로 약 12cm 비켜 도착했을 때 줄이지 못하고 40초쯤 머무는 일이 있었다.
+      # (test/TROUBLESHOOTING.md 1번) 실제 로봇 값은 도킹 가능한 옆 오차를 재서 정한다.
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.25
+    FollowPath:
+      vx_max: 0.30
+      # 기본값(0.5)이면 목표 0.5m 안에서 "최종 방향을 맞춰라"(GoalAngle)는 켜지고 "가야 할 쪽을
+      # 봐라"(PathAngle)는 꺼져, 목표가 바로 옆이면 몸을 틀지 않고 멈춘다. 도착 직전(0.1m)까지는
+      # 가야 할 쪽을 보고, 최종 방향은 그 뒤에 맞춘다. 둘 중 하나만 바꾸면 해결되지 않는다.
+      GoalAngleCritic:
+        threshold_to_consider: 0.1
+      PathAngleCritic:
+        threshold_to_consider: 0.1
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      inflation_layer:
+        inflation_radius: 0.45  # 갓길 폭 0.65m. 기본값 0.70이면 트랙 전체가 감속 구역이 된다
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      inflation_layer:
+        inflation_radius: 0.45

@@ -36,6 +36,8 @@ vision/models/*.trt
 *.mkv
 *.bag
 *.mcap
+*.webm
+*.csv
 
 # === Web Frontend (Node / Vite / React) ===
 node_modules/
