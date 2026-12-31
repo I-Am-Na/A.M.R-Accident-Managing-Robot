@@ -1,0 +1,24 @@
+{
+  "event_id": "CHANGE-ME",
+  "case": "full",
+  "clocks_synced": false,
+  "signal_channel_verified": false,
+  "incident_utc_s": null,
+  "car": null,
+  "measured_xy_m": {},
+  "min_clearance_m": null,
+  "relay_trace": null,
+  "topics": {
+    "R1": {
+      "pose": "/amcl_pose",
+      "odom": "/odom",
+      "action": "/navigate_to_pose/_action/status"
+    },
+    "R2": {
+      "pose": "/amcl_pose",
+      "odom": "/odom",
+      "action": "/navigate_to_pose/_action/status",
+      "audio": "/cmd_audio"
+    }
+  }
+}

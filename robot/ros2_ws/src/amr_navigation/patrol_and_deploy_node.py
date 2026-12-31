@@ -1,37 +1,38 @@
 """
 ===============================================================================
 [파일 역할] 한 로봇의 순찰 목표를 취소하고 같은 Nav2 서버에 비상 목표를 전송한다.
-[소속 파트] robot / amr_navigation, R1과 R2에서 각각 한 프로세스로 실행
-[핵심 로직] 순찰 수락 → 배치 검증 → 취소 확인 → R1 갓길 경유 → 배치 결과와 도착 알림
-[입출력 계약] 입력은 내부 ~/patrol_goal(PoseStamped), ~/dispatch(String), /map이다.
-             출력은 /navigate_to_pose, 내부 ~/mission_ack 및 ~/arrived(String)다.
-[의존성/참고] emergency_dispatch.py, SDD §3.1.2·4.3, 인터페이스 계약 V1.1 §3.1
-[실행 조건] 한 사건을 담당한다. 주행 전 위치 정렬과 안전 감시는 상위 시스템이 담당한다.
-             R1은 로컬 설정 shoulder_via에 map 경유점 [x, y, yaw]를 지정할 수 있다.
-             부저와 관제 종료 승인은 다루지 않는다. 내부 토픽은 실행 시 재매핑한다.
+[소속 파트] robot / amr_navigation, 각 PC의 브리지와 같은 실행기에서 사용
+[핵심 로직] 순찰 수락 → 배치 검증 → 취소 확인 → 최종 배치 → R2 경고
+[입출력 계약] 정렬 후 순찰 자세와 WS dispatch_emergency를 함수로 받고 mission_ack를 돌려준다.
+             ROS는 /map, /navigate_to_pose, /cmd_vel 및 R2의 /cmd_audio만 쓴다.
+[의존성/참고] SDD §3.1.2·4.3, 인터페이스 계약 V1.1 §2·3.1
+[실행 조건] 한 사건을 처리한다. 상위 브리지가 인증·정렬·안전 감시와 WS 전송을 맡는다.
+             PC 2의 위험 판정과 승인된 return_dock은 warning.escalate와 approve로 전달한다.
 ===============================================================================
 """
 
-import json
 import math
 
 import rclpy
-from geometry_msgs.msg import PoseStamped, Twist
+from geometry_msgs.msg import Twist
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import OccupancyGrid
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from std_msgs.msg import String
 
 from emergency_dispatch import EmergencyDispatch, validate_dispatch
+from r2_warning import R2Warning
 
 
 class PatrolAndDeploy(Node):
     """순찰 액션을 소유하고 유효한 배치 한 건에만 전환한다. 실패하면 정지를 유지한다."""
 
-    def __init__(self):
+    def __init__(self, send_ack):
         """로봇 ID와 역할을 필수로 받는다. 누락 시 임의 역할로 출발하지 않는다."""
+        if not callable(send_ack):
+            raise TypeError("브리지의 mission_ack 전송 큐 등록 함수가 필요합니다.")
+        self.send_ack = send_ack
         super().__init__("patrol_and_deploy")
         self.robot = self.declare_parameter("robot_id", "").value
         self.role = self.declare_parameter("role", "").value
@@ -41,6 +42,8 @@ class PatrolAndDeploy(Node):
             or (self.robot == "R2") != (self.role == "REAR_GUARD")
         ):
             raise ValueError("robot_id와 role을 지정하세요.")
+        self._check_environment()
+        self.warning = self._rear_warning() if self.robot == "R2" else None
         # 경유점은 로컬 의미 지도에서 받는다. PC 3의 배치 JSON에는 필드를 추가하지 않는다.
         via = self.declare_parameter("shoulder_via", rclpy.Parameter.Type.DOUBLE_ARRAY)
         self.via = tuple(via.value or ()) if via.type_ != rclpy.Parameter.Type.NOT_SET else ()
@@ -51,20 +54,26 @@ class PatrolAndDeploy(Node):
         self.nav = ActionClient(self, NavigateToPose, "/navigate_to_pose")
         self.grid = self.request = self.patrol = self.switch = None
         self.hold = self.done = False
-        # 지도는 나중에 접속해도 받아야 한다. 단발 명령은 RELIABLE·VOLATILE로 재사용을 막는다.
+        # 지도는 나중에 접속해도 받아야 한다. 정지 명령은 RELIABLE·깊이 1로 최신 값만 유지한다.
         self.create_subscription(
             OccupancyGrid,
             "/map",
             self.map_received,
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
-        self.create_subscription(PoseStamped, "~/patrol_goal", self.start, 1)
-        self.create_subscription(String, "~/dispatch", self.dispatch, 5)
-        self.ack = self.create_publisher(String, "~/mission_ack", 5)
-        self.arrived = self.create_publisher(String, "~/arrived", 1)
         self.brake = self.create_publisher(Twist, "/cmd_vel", 1)
         # 단일 실행기에서 Nav2 응답을 기다리며 명령 콜백을 가로막지 않는다.
         self.create_timer(0.02, self.poll)
+
+    def _check_environment(self):
+        """계약 §1.1의 담당 도메인에서만 실물 출력을 준비한다. 모의 역할은 차단한다."""
+        if (self.context.get_domain_id() != {"R1": 3, "R2": 4}[self.robot]
+                or self.role.startswith("LAB_") or self.get_parameter("use_sim_time").value):
+            raise ValueError("실물 로봇의 도메인, 역할, 시각 설정을 확인하세요.")
+
+    def _rear_warning(self):
+        """R2에서만 도착 전에 부저 발행기를 준비한다. 초기화 실패 시 출발하지 않는다."""
+        return R2Warning(self)
 
     def map_received(self, grid):
         """정적 지도 한 장을 보관한다. 수신 전에는 목표를 차단한다."""
@@ -102,18 +111,29 @@ class PatrolAndDeploy(Node):
     def report(self, status, detail):
         """브리지용 응답을 발행한다. 성공 시에만 같은 배치와 응답을 내부에 함께 전달한다."""
         ack = self.switch.ack(status, detail)
-        self.ack.publish(String(data=json.dumps(ack)))
-        if status == "ARRIVED":
-            self.arrived.publish(
-                String(data=json.dumps({"dispatch": self.switch.command, "ack": ack}))
-            )
+        # 도착 직후 같은 실행기에서 후방 경고를 시작한다. 별도의 도착 메시지는 만들지 않는다.
+        if status == "ARRIVED" and self.warning is not None:
+            self.warning.start(self.switch.command, ack)
+        try:
+            self.send_ack(ack)
+        except Exception as exc:
+            # 큐 포화·연결 종료 등 외부 전송 실패 시 후속 목표를 발행하지 않는다.
+            self._stop(f"mission_ack 전달 실패 · {exc}")
 
-    def dispatch(self, msg):
-        """주행 중 받은 배치 JSON을 검사한다. 다른 대상이나 잘못된 좌표로 취소하지 않는다."""
+    def _stop(self, reason):
+        """정지를 유지하고 수락된 목표를 취소한다. 브리지 실패 시 응답을 재귀 호출하지 않는다."""
+        self.hold = True
+        self.brake.publish(Twist())
+        self.get_logger().error(f"SAFE_HOLD {reason}")
+        active = self.switch.handle if self.switch and self.switch.handle else self.patrol
+        if active and active.accepted:
+            active.cancel_goal_async()
+
+    def dispatch(self, cmd):
+        """브리지가 해석한 dispatch_emergency를 검사한다. 부적합한 명령은 순찰을 취소하지 않는다."""
         if self.hold or self.switch or self.patrol is None:
             return
         try:
-            cmd = json.loads(msg.data)
             goal = validate_dispatch(cmd, self.robot, self.role)
             # 정적 지도 검사와 별도로 관제에서 사고차 후단 2.00±0.10 m와 이격 0.30 m 이상을 확인한다.
             if not self.free(*goal[:2]) or (self.via and not self.free(*self.via[:2])):
@@ -127,7 +147,7 @@ class PatrolAndDeploy(Node):
                 goal,
                 via=self.via or None,
             )
-        except (ValueError, RecursionError) as exc:
+        except ValueError as exc:
             self.get_logger().warning(str(exc))
             return
         self.report("ACCEPTED", "cancel_patrol_requested")
@@ -154,23 +174,6 @@ class PatrolAndDeploy(Node):
                 # 계약상 배치 위치 선정·후단 거리 검증은 별도다. 여기서는 Nav2 성공만 보고한다.
                 self.report("ARRIVED", "nav2_goal_reached")
         except (RuntimeError, TimeoutError, ValueError) as exc:
-            self.hold = True
-            self.brake.publish(Twist())
-            self.get_logger().error(f"SAFE_HOLD {exc}")
+            self._stop(exc)
             if self.switch:
                 self.report("FAILED", str(exc))
-            active = self.switch.handle if self.switch and self.switch.handle else self.patrol
-            if active and active.accepted:
-                active.cancel_goal_async()
-
-
-if __name__ == "__main__":
-    rclpy.init()
-    node = PatrolAndDeploy()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()

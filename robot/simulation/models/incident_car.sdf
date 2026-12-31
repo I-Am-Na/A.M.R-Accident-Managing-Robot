@@ -1,0 +1,275 @@
+<sdf version="1.10">
+  <model name="incident_car">
+    <static>true</static>
+    <link name="body">
+      <collision name="body">
+        <pose>0 0 .13 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.6 0.29 0.26</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="panel">
+        <pose>0 0 0.12 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.60 .275 .12</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.92 0.032 0.012 1</ambient>
+          <diffuse>0.92 0.032 0.012 1</diffuse>
+        </material>
+      </visual>
+      <visual name="skirt">
+        <pose>0 0 0.065 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.595 .278 .028</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.017 0.024 1</ambient>
+          <diffuse>0.015 0.017 0.024 1</diffuse>
+        </material>
+      </visual>
+      <visual name="windows">
+        <pose>-0.035 0 0.207 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.29 .25 .087</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.025 0.06 0.095 1</ambient>
+          <diffuse>0.025 0.06 0.095 1</diffuse>
+        </material>
+      </visual>
+      <visual name="windshield">
+        <pose>0.122 0 0.2 0 0.74 0</pose>
+        <geometry>
+          <box>
+            <size>.115 .248 .035</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.025 0.06 0.095 1</ambient>
+          <diffuse>0.025 0.06 0.095 1</diffuse>
+        </material>
+      </visual>
+      <visual name="rear_glass">
+        <pose>-0.195 0 0.2 0 -0.95 0</pose>
+        <geometry>
+          <box>
+            <size>.093 .246 .03</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.025 0.06 0.095 1</ambient>
+          <diffuse>0.025 0.06 0.095 1</diffuse>
+        </material>
+      </visual>
+      <visual name="roof">
+        <pose>-0.045 0 0.254 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.286 .254 .019</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.92 0.032 0.012 1</ambient>
+          <diffuse>0.92 0.032 0.012 1</diffuse>
+        </material>
+      </visual>
+      <visual name="grille">
+        <pose>0.298 0 0.111 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.009 .15 .043</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.015 0.017 0.024 1</ambient>
+          <diffuse>0.015 0.017 0.024 1</diffuse>
+        </material>
+      </visual>
+      <visual name="frame0">
+        <pose>-0.04 -0.125 0.211 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.021 .009 .078</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.92 0.032 0.012 1</ambient>
+          <diffuse>0.92 0.032 0.012 1</diffuse>
+        </material>
+      </visual>
+      <visual name="headlight0">
+        <pose>0.297 -0.098 0.144 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.01 .059 .032</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>1 .95 .5 1</ambient>
+          <diffuse>1 .95 .5 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tail0">
+        <pose>-0.299 -0.096 0.138 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.008 .071 .045</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>1 .25 .02 1</ambient>
+          <diffuse>1 .25 .02 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tyre00">
+        <pose>-0.19 -0.134 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.061</radius>
+            <length>0.036</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.015 0.017 0.024 1</ambient>
+          <diffuse>0.015 0.017 0.024 1</diffuse>
+        </material>
+      </visual>
+      <visual name="hub00">
+        <pose>-0.19 -0.153 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.033</radius>
+            <length>0.005</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.48 0.53 0.59 1</ambient>
+          <diffuse>0.48 0.53 0.59 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tyre01">
+        <pose>0.19 -0.134 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.061</radius>
+            <length>0.036</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.015 0.017 0.024 1</ambient>
+          <diffuse>0.015 0.017 0.024 1</diffuse>
+        </material>
+      </visual>
+      <visual name="hub01">
+        <pose>0.19 -0.153 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.033</radius>
+            <length>0.005</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.48 0.53 0.59 1</ambient>
+          <diffuse>0.48 0.53 0.59 1</diffuse>
+        </material>
+      </visual>
+      <visual name="frame1">
+        <pose>-0.04 0.125 0.211 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.021 .009 .078</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.92 0.032 0.012 1</ambient>
+          <diffuse>0.92 0.032 0.012 1</diffuse>
+        </material>
+      </visual>
+      <visual name="headlight1">
+        <pose>0.297 0.098 0.144 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.01 .059 .032</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>1 .95 .5 1</ambient>
+          <diffuse>1 .95 .5 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tail1">
+        <pose>-0.299 0.096 0.138 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>.008 .071 .045</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>1 .25 .02 1</ambient>
+          <diffuse>1 .25 .02 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tyre10">
+        <pose>-0.19 0.134 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.061</radius>
+            <length>0.036</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.015 0.017 0.024 1</ambient>
+          <diffuse>0.015 0.017 0.024 1</diffuse>
+        </material>
+      </visual>
+      <visual name="hub10">
+        <pose>-0.19 0.153 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.033</radius>
+            <length>0.005</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.48 0.53 0.59 1</ambient>
+          <diffuse>0.48 0.53 0.59 1</diffuse>
+        </material>
+      </visual>
+      <visual name="tyre11">
+        <pose>0.19 0.134 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.061</radius>
+            <length>0.036</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.015 0.017 0.024 1</ambient>
+          <diffuse>0.015 0.017 0.024 1</diffuse>
+        </material>
+      </visual>
+      <visual name="hub11">
+        <pose>0.19 0.153 0.061 1.5707963267948966 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.033</radius>
+            <length>0.005</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.48 0.53 0.59 1</ambient>
+          <diffuse>0.48 0.53 0.59 1</diffuse>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

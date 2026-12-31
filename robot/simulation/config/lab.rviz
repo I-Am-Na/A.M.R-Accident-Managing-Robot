@@ -1,0 +1,101 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Background Color: 27; 39; 55
+    Fixed Frame: map
+    Frame Rate: 25
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: AMR Map
+      Alpha: 0.9
+      Draw Behind: true
+      Enabled: true
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/Map
+      Name: Global costmap
+      Color Scheme: costmap
+      Alpha: 0.32
+      Enabled: true
+      Topic:
+        Value: /global_costmap/costmap
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/LaserScan
+      Name: LiDAR
+      Enabled: true
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: FlatColor
+      Color: 233; 76; 46
+      Topic:
+        Value: /scan
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+    - Class: rviz_default_plugins/RobotModel
+      Name: TurtleBot4
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Enabled: true
+      Visual Enabled: true
+    - Class: rviz_default_plugins/Path
+      Name: Nav2 Plan
+      Enabled: true
+      Line Style: Billboards
+      Line Width: 0.034
+      Color: 0; 112; 211
+      Topic:
+        Value: /plan
+    - Class: rviz_default_plugins/Polygon
+      Name: Footprint
+      Enabled: true
+      Color: 0; 185; 138
+      Topic:
+        Value: /local_costmap/published_footprint
+    - Class: rviz_default_plugins/PoseWithCovariance
+      Name: AMCL
+      Enabled: true
+      Shape: Arrow
+      Shaft Length: 0.23
+      Shaft Radius: 0.025
+      Head Length: 0.10
+      Head Radius: 0.06
+      Color: 0; 150; 106
+      Topic:
+        Value: /amcl_pose
+        Reliability Policy: Best Effort
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /lab_goal
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 68
+      Target Frame: map
+      X: 0.0
+      Y: 0.0
+      Angle: 0
+Window Geometry:
+  Width: 1200
+  Height: 690
+  X: 60
+  Y: 50

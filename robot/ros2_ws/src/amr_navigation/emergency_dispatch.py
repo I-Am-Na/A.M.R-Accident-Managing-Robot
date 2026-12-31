@@ -1,6 +1,6 @@
 """
 ===============================================================================
-[파일 역할] 순찰 중인 Nav2 목표 하나를 사고 확정 후 받은 비상 배치 목표로 바꾼다.
+[파일 역할] 순찰 목표를 취소하거나 R1 단독 시험의 정지 상태에서 비상 배치를 시작한다.
 [소속 파트] robot / amr_navigation, patrol_and_deploy_node에서 사용할 주행 로직
 [핵심 로직] 명령 검증 → 기존 목표 취소 확인 → 선택 경유점 통과 → 최종 배치 판정
 [입출력 계약] 입력은 브리지가 해석한 dispatch_emergency와 기존 액션 핸들이다.
@@ -48,9 +48,14 @@ def validate_dispatch(command, robot_id, role):
 class EmergencyDispatch:
     """검증된 사건 한 건의 취소·배치 결과를 추적한다. 재전송으로 목표를 중복 생성하지 않는다."""
 
-    def __init__(self, nav, clock, patrol, patrol_result, command, target, via=None):
-        """진행 중인 순찰만 취소한다. via와 target은 검증된 map 경유점과 최종 목표다."""
-        if patrol_result.done():
+    def __init__(self, nav, clock, patrol, patrol_result, command, target, via=None, *, idle_r1=False):
+        """진행 중 순찰을 취소한다. 단독 시험은 호출자가 정지와 Nav2 유휴를 확인해야 한다."""
+        if idle_r1:
+            # 기존 순찰 핸들이 있거나 R2 명령이면 취소 확인을 건너뛸 수 없다.
+            if (patrol is not None or patrol_result is not None or via is not None
+                    or command.get("target_robot") != "R1"):
+                raise ValueError("R1 정지 상태의 단일 목표만 허용")
+        elif patrol is None or patrol_result is None or patrol_result.done():
             raise ValueError("기존 목표가 이미 종료됨")
         self.nav = nav
         self.clock = clock
@@ -58,11 +63,14 @@ class EmergencyDispatch:
         self.target = target
         self.via = via
         self.started = clock.now().nanoseconds
+        self.request = self.handle = self.result = None
+        self.canceled_s = self.accepted_s = None
+        if idle_r1:
+            self._send(target)
+            return
         self.patrol_id = patrol.goal_id
         self.patrol_result = patrol_result
         self.cancel = patrol.cancel_goal_async()
-        self.request = self.handle = self.result = None
-        self.canceled_s = self.accepted_s = None
 
     def elapsed(self):
         """수신 이후 경과 시간(초)을 노드 시계로 계산한다. Gazebo에서는 /clock을 따른다."""

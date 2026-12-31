@@ -1,0 +1,250 @@
+<!doctype html>
+<!--
+=============================================================================
+[파일 역할] 로컬 시험 조건과 결과를 표시한다.
+[소속 파트] robot / tools / amr_verifier
+[핵심 로직] 조건 선택 → 생명주기·통신·부하 시계열 → 회차별 판정과 그래프
+[입출력 계약] 입력은 검증 서버의 상태와 보고서 JSON이다.
+             출력은 브라우저 화면과 회차별 원자료 링크다.
+[의존성/참고] verify.py, report.py
+             인터페이스 계약 V1.1 §2·3.1, SDD §4.3
+[실행 조건] 실물은 관측 전용이며 모의 주행은 로컬 도메인 82·83에 한정한다.
+=============================================================================
+-->
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMR 검증실</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#132e43;font:15px/1.52 system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+header{background:#10283b;color:white}header div,main{max-width:1450px;margin:auto;padding:0 3vw}header div,.row,.tabs,#actions,.settings{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header div{padding-block:17px;justify-content:space-between}header b{letter-spacing:.04em;font-size:19px}header span{color:#a5c7d9}main{padding-bottom:48px}.row{justify-content:space-between}h1{font-size:28px;letter-spacing:-.045em;margin:0}h2{font-size:18px;margin:0;letter-spacing:-.02em}p{margin:5px 0;color:#516a7a}small{font-size:13px;color:#647b8a}section,article,.panel{background:white;border:1px solid #dbe4e9;border-radius:14px;padding:20px 22px;margin-top:16px}
+button,select,input,.link{border-radius:7px;border:1px solid #c9d8df;background:white;color:#18394c;font:inherit;padding:8px 13px}button,.link{cursor:pointer;font-weight:650}input{accent-color:#006958}input[type=number]{width:80px}label{cursor:pointer}.link{text-decoration:none;display:inline-block;font-size:14px}button:hover,.link:hover{background:#e7f5f2}#launch{background:#007462;color:white;border:0}#cancel{color:#aa3535}button:disabled{opacity:.45;cursor:default}fieldset{border:0;padding:0;margin:0}fieldset label{padding-right:9px}.settings{margin-top:16px;gap:18px}
+#message{color:#a3291c}#news{padding:12px 16px;background:#e0f5ef;color:#006654;border-radius:8px;margin-top:14px}#mainTitle{margin:25px 0 0}.pill{display:inline-block;text-align:center;border-radius:6px;font-size:13px;font-weight:750;white-space:nowrap;padding:4px 9px;color:#865004;background:#fff0d3}.PASS{color:#056556;background:#daf4eb}.FAIL,.ERROR{color:#b93620;background:#ffeae5}.grid{display:grid;grid-template-columns:272px minmax(0,1fr);gap:16px;align-items:start}
+#runs{display:grid;gap:7px;max-height:550px;overflow:auto;margin-top:12px}.run{width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:4px;padding:10px;border-color:#e2e9ed}.run.active{border-color:#189583;background:#effaf7;box-shadow:inset 3px 0 #189583}.run small{display:block;font-weight:500}
+#numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}.num{padding-left:13px;border-left:3px solid #b3ded6}.num b{display:block;font-size:clamp(19px,1.8vw,30px);letter-spacing:-.045em}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;margin:10px 0;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid #ebeff1;white-space:nowrap}th{background:#f3f7f9;color:#526d7b;font-size:13px}td:last-child{text-align:right}#graph svg,#livePlot svg{width:100%;height:auto;display:block;min-width:420px}#graph,#livePlot{overflow:auto}summary{cursor:pointer;font-weight:700;padding:8px 0}details p,.foot{font-size:14px}.foot{margin-top:15px}#coords{color:#536a7b;font-size:14px}#dist{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:14px}.stripe{display:flex;align-items:center;gap:14px;padding:3px 0;font-size:13px}.stripe span{width:45px}.stripe div{flex:1;height:10px;background:#e0f3ed;border-radius:5px;position:relative}.stripe i{display:block;position:absolute;height:14px;width:5px;top:-2px;background:#006e5d;border-radius:3px}.stripe b{width:80px;text-align:right}#files{margin-top:14px;display:flex;gap:6px;flex-wrap:wrap}.sub{font-size:12px;color:#76909c;letter-spacing:.07em;font-weight:750}#more{margin-top:16px}#more .link{margin:3px 6px 3px 0}#setup h2{color:#006556}#total{font-size:16px}#total b{font-size:24px;color:#007462}#explain{max-width:1000px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}#runs{grid-template-columns:repeat(auto-fit,minmax(185px,1fr));max-height:225px}section,article,.panel{padding:14px}#dist{grid-template-columns:1fr}#numbers{grid-template-columns:1fr 1fr}select{max-width:90vw}}[hidden]{display:none!important}@media print{#setup,#sessions,#more,#files{display:none}.grid{display:block}.grid>section:first-child{display:none}article,section{break-inside:avoid}body{background:white;zoom:.82}}
+.devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,490px),1fr));gap:18px;margin-top:14px}
+.device{border:1px solid #dbe4e9;padding:16px;border-radius:10px;min-width:0}
+.device strong{color:#006958;font-size:20px}.device>.row:first-child{margin-bottom:12px}.device>.row span{font-size:13px}
+.lc{display:grid;grid-template-columns:146px 1fr 104px;align-items:center;font-size:13px;gap:9px;margin:5px 0}
+.lc div{display:flex;border-radius:3px;overflow:hidden;height:12px}.lc b{text-align:right;font-weight:600}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin:14px 0}.plot{border-top:1px solid #e1e9ed;padding-top:12px;margin:12px 0;font-size:14px}
+.plot span{display:inline-block;margin-right:14px}.plot svg{width:100%;display:block;margin-top:4px}.quiet{background:#fff2db;color:#8c4d0f}
+.device td,.device th{padding:6px;font-size:13px}.device p{font-size:14px}
+@media(max-width:550px){.lc{grid-template-columns:124px 1fr 83px;gap:3px;font-size:11px}.device{padding:9px}}
+fieldset{min-width:0}.grid>*{min-width:0}#files a,#id{overflow-wrap:anywhere}</style>
+<header><div><b>AMR &nbsp; / &nbsp; 자동 검증실</b><span id="head">비상 배치 · R2 후방 경고</span></div></header>
+<main><section hidden id="setup">
+<div class="row"><h2>Gazebo 시험 설정</h2><small>amr_navigation 원본 · 교육장 v1.2.0 · 로컬 도메인 82 / 83 · 모의 관제</small></div>
+<fieldset id="settings"><div class="settings" id="cases"></div>
+<div class="settings"><label>반복 &nbsp;<input id="repeat" type="number" min="1" max="100" value="1"> 회</label><label><input id="monitor" type="checkbox" checked> 상태 진단 기록</label><label><input id="record" type="checkbox"> 전체 주행 영상 저장</label><label><input id="gui" type="checkbox"> Gazebo 창과 PC 소리 켜기</label><button id="launch">시험 시작</button></div></fieldset>
+<p><small>전체 주행은 두 대의 순찰부터 시작합니다. 나머지 조건은 R2가 배치된 상태에서 시작합니다.</small></p>
+<div hidden id="running"><div class="row"><b id="news"></b><button id="cancel">시험 중단</button></div><div id="livePlot"></div></div><p id="message"></p>
+<details><summary>실물 기록 사용 방법</summary><p>실기 기동 진단은 담당 PC에서 bash robot/tools/amr_verifier/start.sh monitor R1 --seconds 120 으로 실행합니다. PC 2에서는 R2를 지정하세요. 사건 기록 수집에는 collect 명령을 사용합니다. field 명령으로 합친 결과는 실행 이력에 나타납니다. 설정과 실행 예시는 robot/tools/README.md에서 확인하세요. 이 화면은 실물에 명령을 보내지 않습니다.</p></details></section>
+<section id="liveHealth" hidden></section>
+<div class="row" id="mainTitle"><div><h1>검증 결과</h1><small id="id"></small></div><select hidden id="sessions" aria-label="실행 이력"></select><div id="total"></div></div>
+<div id="content" hidden><div class="grid"><section><h2>시험 회차</h2><div id="runs"></div><div id="more"></div></section>
+<article><div class="row"><h2 id="title"></h2><span id="badge"></span></div><p id="desc"></p><div id="numbers"></div>
+<div id="graph"></div><p id="coords"></p><div class="scroll"><table><thead><tr><th>검증 항목</th><th>측정값</th><th>판정 기준</th><th style="text-align:right">결과</th></tr></thead><tbody id="checks"></tbody></table></div>
+<div id="files"></div></article></div>
+<section id="health" hidden></section>
+<section><div class="row"><h2>동일 조건 반복 통계</h2><select id="condition" aria-label="통계 조건"></select></div><p id="count"></p><div id="dist"></div><div class="scroll"><table><thead><tr><th>측정 항목</th><th>표본</th><th>평균</th><th>최소</th><th>최대</th><th style="text-align:right">P95</th></tr></thead><tbody id="stats"></tbody></table></div><small>실패한 회차도 측정값이 있으면 포함합니다. 미수집 값은 제외하며, P95는 오름차순에서 95% 위치를 올림한 값입니다.</small></section>
+<p class="foot" id="explain"></p></div></main>
+<script>
+const boot=/*BOOT*/null,token=/*TOKEN*/"", $=id=>document.getElementById(id),text=(id,s)=>$(id).textContent=s;
+const labels={deploy_s:'두 대 배치 (초)',gap_m:'R2 후방 거리 (m)',gap_error_cm:'목표 대비 후방 오차 (cm)',clearance_m:'최소 이격 (m)',R1_cm:'R1 목표점 오차 (cm)',R2_cm:'R2 목표점 오차 (cm)',R1_amcl_cm:'R1 AMCL 추정 오차 (cm)',R2_amcl_cm:'R2 AMCL 추정 오차 (cm)',interval_s:'최장 경고 간격 (초)',onset_s:'도착 후 첫 경고 (초)',post:'승인 후 발행 건수',observed_s:'승인 후 관찰 (초)',warn:'일반음 발행 수',urgent:'사이렌 발행 수',signal_count:'위험 신호 수',ttc_s:'감지 TTC (초)',tte_s:'감지 TTE (초)',speed_mps:'접근 속도 (m/s)',truth_ttc_s:'기준 TTC (초)',delay_ms:'처리 시작 → R1 (ms)',relay_ms:'R2 송신 → R1 (ms)',switch_ms:'긴급 명령 전환 (ms)'};
+labels.wall_s="실제 실행 시간 (초)";labels.host_pct="실행 중 PC CPU (%)";
+for(const role of ["R1","R2"])for(const [k,v] of Object.entries({active_s:"전체 활성 첫 관측 (초)",observer_cpu:"관측기 CPU (%)",observer_mib:"관측기 RSS (MiB)",cpu_pct:"PC CPU (%)",ram_pct:"PC RAM (%)",gpu_pct:"PC GPU (%)",scan_hz:"scan 수신 (Hz)",odom_hz:"odom 수신 (Hz)",rtt_ms:"ICMP RTT (ms)"}))labels[role+"_"+k]=role+" "+v;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(x,n=3,u='')=>Number.isFinite(x)?x.toFixed(n)+u:'—';
+const badge=s=>'<span class="pill '+(['PASS','FAIL','ERROR'].includes(s)?s:'')+'">'+esc(s)+'</span>';
+let doc,base='',revision='',lastBusy=false,historyKey='',idx=0;
+const link=(name,path)=>'<a class="link" target="_blank" href="'+esc(base+path)+'">'+esc(name)+'</a>';
+// 자료가 없는 구간은 0으로 연결하지 않는다. 좌우 축은 같은 로봇의 경과 시간이다.
+function trend(rows,title,fields,floor=1){
+ const colors=['#007868','#3963c4','#b5661a','#8b4abc'];
+ const peak=Math.max(floor,...rows.flatMap(r=>fields.map(([k])=>r[k]).filter(Number.isFinite)));
+ const start=rows[0].t, end=rows.at(-1).t;
+ const x=r=>30+490*(r.t-start)/(end-start||1);
+ let lines='',legend='';
+ fields.forEach(([key,label],i)=>{
+  let path='',prev=null;
+  for(const r of rows){
+   const v=r[key];
+   if(!Number.isFinite(v)){prev=null;continue}
+   path+=(prev!==null&&r.t-prev<2?'L':'M')+x(r).toFixed(1)+' '+(86-74*v/peak).toFixed(1);
+   prev=r.t;
+  }
+  lines+='<path d="'+path+'" fill="none" stroke="'+colors[i]+'" stroke-width="2.2"/>';
+  legend+='<span style="color:'+colors[i]+'">'+label+' <b>'+fmt(rows.at(-1)[key],1)+'</b></span> ';
+ });
+ return '<div class="plot"><b>'+title+'</b><div>'+legend+'</div><svg viewBox="0 0 530 108" role="img" aria-label="'+title+'"><path d="M30 12H520M30 49H520M30 86H520" stroke="#d6e3e8" stroke-dasharray="4 4"/><g fill="#526d7b" font-size="12"><text y="15">'+Math.ceil(peak)+'</text><text y="86">0</text><text x="30" y="104">'+fmt(start,0)+'초</text><text x="520" text-anchor="end" y="104">'+fmt(end,0)+'초</text></g>'+lines+'</svg></div>';
+}
+// 시간축의 색과 마지막 상태 문자를 병기한다. active 외 상태를 정상으로 간주하지 않는다.
+function lifecycle(rows,keys){
+ const color=s=>s==='active'?'#0a8873':s==='inactive'||s==='unconfigured'?'#e39a38':s==='미발견'||s==='조회 중'?'#d2dee5':'#c45147';
+ const last=rows.at(-1),ready=rows.find(r=>keys.every(k=>r[k]==='active'));
+ let html='<div class="row"><b>Lifecycle　'+keys.filter(k=>last[k]==='active').length+' / '+keys.length+' active</b><small>'+(ready?'구간 내 전체 활성 관측 '+fmt(ready.t,1)+'초':'전체 활성 미관측')+'</small></div>';
+ for(const key of keys){
+  let bars='';
+  for(let i=0;i<rows.length;){
+   let j=i+1;
+   while(j<rows.length&&rows[j][key]===rows[i][key])j++;
+   bars+='<span style="flex:'+(j-i)+';background:'+color(rows[i][key])+'" title="'+fmt(rows[i].t,1)+' ~ '+fmt(rows[j-1].t,1)+'초 · '+esc(rows[i][key])+'"></span>';
+   i=j;
+  }
+  html+='<div class="lc"><code>'+esc(key.slice(3))+'</code><div>'+bars+'</div><b>'+esc(last[key])+'</b></div>';
+ }
+ return html+'<small>회색 미발견·조회 중　주황 비활성·미설정　초록 활성　빨강 기타 전이·오류</small>';
+}
+// 수신 공백은 관측값이다. 정차 중 AMCL/속도 명령 무발행을 통신 단절로 판정하지 않는다.
+function healthCard(role,entry){
+ const rows=entry.rows, r=rows.at(-1), keys=Object.keys(r).filter(k=>k.startsWith('lc_'));
+ let out='<div class="device"><div class="row"><strong>'+esc(role)+'</strong><span>'+(entry.stale?badge('ERROR')+' 표본 갱신 중단 · 마지막 기록':fmt(r.t,1)+'초 · '+rows.length+'개 표본')+'</span></div>';
+ if(keys.length)out+=lifecycle(rows,keys);
+ const flags={manager:'Lifecycle 관리자',action:'Nav2 목표 서비스',map_odom:'map → odom',odom_base:'odom → base',ws_R1:'관제 WS R1',ws_R2:'관제 WS R2',pc3_tcp:'관제 TCP'};
+ out+='<div class="chips">';
+ for(let [k,l] of Object.entries(flags)){
+  if(!(k in r))continue;
+  out+='<span class="pill '+(r[k]&&!entry.stale?'PASS':'')+'">'+l+' '+(r[k]===null?'미측정':r[k]?'확인':'미확인')+'</span>';
+ }
+ out+='</div>';
+ if(keys.length){
+  out+='<p>초기 자세 메시지 '+(r.initialpose_age_ms===null?'미관측':'수신')+' · AMCL 위치 '+(r.amcl_pose_age_ms===null?'미관측':'수신')+'</p>';
+  out+=trend(rows,'토픽 수신률 · Hz',[['scan_hz','scan'],['odom_hz','odom'],['amcl_pose_hz','amcl_pose'],['cmd_vel_hz','cmd_vel']]);
+  out+=trend(rows,'구간별 최장 수신 공백 · ms',[['scan_gap_ms','scan'],['odom_gap_ms','odom']]);
+ }
+ out+='<div class="scroll"><table><thead><tr><th>토픽</th><th>수신 Hz</th><th>마지막 수신</th><th>구간 최대 공백</th></tr></thead><tbody>';
+ for(let key of Object.keys(r).filter(k=>k.endsWith('_hz'))){
+  const k=key.slice(0,-3),age=r[k+'_age_ms'],gap=r[k+'_gap_ms'];
+  const quiet=['scan','odom'].includes(k)&&(age===null||age>500);
+  out+='<tr'+(quiet?' class="quiet"':'')+'><td>/'+esc(k)+'</td><td>'+fmt(r[key],1)+'</td><td>'+(age===null?'미수신':fmt(age,0,' ms 전'))+'</td><td>'+fmt(gap,0,' ms')+'</td></tr>';
+ }
+ out+='</tbody></table></div>';
+ out+=trend(rows,'담당 PC · %',[['cpu_pct','CPU'],['ram_pct','RAM'],['gpu_pct','GPU 0']],100);
+ out+=trend(rows,'관측기 CPU · 코어 1개 기준 %',[['observer_cpu','CPU']]);
+ out+='<p>관측기 RSS '+fmt(r.observer_mib,1,' MiB')+' · 최대 '+fmt(Math.max(...rows.map(v=>v.observer_mib)),1,' MiB')+'</p>';
+ out+=trend(rows,'PC 전체 네트워크 · KiB/s',[['rx_kib_s','수신'],['tx_kib_s','송신']]);
+ out+='<p>인터페이스 드롭 합계 '+rows.reduce((v,x)=>v+x.drops,0)+'건</p>';
+ if('odom_delay_ms' in r)out+=trend(rows,'실기 odom 헤더 → 수신 · ms',[['odom_delay_ms','시계 동기화 필요']]);
+ if(r.ping_error)out+='<p class="quiet">ICMP 측정 불가 · ping 설치와 실행 권한 확인</p>';
+ else if('ping_n' in r) out+=trend(rows,'로봇 ICMP 왕복 · ms',[['rtt_ms','RTT']])+'<p>응답 확인 '+r.ping_n+'회 시도 · 무응답률 '+fmt(r.loss_pct,1,'%')+'</p>';
+ return out+'</div>';
+}
+// 진단 표본은 시험 합격 판정과 분리해 표시한다. 수집 실패를 정상으로 보이지 않는다.
+function showHealth(id,data,live,enabled){
+ const box=$(id),entries=Object.entries(data||{});
+ box.hidden=!enabled&&!entries.length;
+ if(box.hidden)return;
+ box.innerHTML='<div class="row"><h2>'+(live?'실시간 진단':'회차 진단 기록')+'</h2><small>실제 경과 시간 · 1초 단위 · '+(live?'최근 최대 60초':'마지막 표본 기준')+'</small></div>'+
+ (entries.length?'<div class="devices">'+entries.map(([name,d])=>healthCard(name,d)).join('')+'</div>':'<p>'+(live?'관측기 기동 중 · 표본 대기':'진단 표본 없음 · health.log 확인')+'</p>')+
+ '<p class="foot">토픽은 이 PC의 수신 기준입니다. scan·odom의 미수신 또는 500 ms 초과 공백을 강조합니다. 정차 중 AMCL·속도 명령은 뜸할 수 있습니다. TF는 최근 1초간 변환 수신 여부입니다. 진단은 출동 승인이나 안전 판정을 대신하지 않습니다.</p>'+
+ '<small>같은 PC의 CPU·RAM·네트워크는 중복 합산하지 않습니다. 드롭은 모든 인터페이스의 합계이며 로봇 패킷 손실률과 구별합니다. — 는 미측정입니다.</small>';
+}
+
+// 센서 시각에 따른 차량 간격과 TTC를 그린다.
+function graph(rows){
+ if(!rows?.length)return '';
+ const lo=rows[0][0],hi=rows.at(-1)[0], w=810;
+ let mx=Math.max(4,...rows.map(r=>Math.min(9,r[3]||0))),x=t=>44+732*(t-lo)/(hi-lo||1),y=v=>125-94*Math.min(mx,v)/mx;
+ let svg='<svg viewBox="0 0 810 154" role="img" aria-label="카메라 거리와 TTC 시간 그래프"><g font-size="13" fill="#526d7b"><text x="0" y="15" fill="#007566">차량 간격 (m)</text><text x="148" y="15" fill="#3868cf">TTC (초, 최대 9초 표시)</text><text x="790" text-anchor="end" y="15">센서 시각 (초)</text>';
+ for(let v of [0,3,mx])svg+='<path d="M44 '+y(v)+'H776" stroke="'+(v===3?'#d59252':'#d6e3e8')+'" stroke-dasharray="4 3"/><text x="4" y="'+(y(v)+4)+'">'+fmt(v,1)+'</text>';
+ for(let k of [1,3]){
+ let prev=false,points='';
+ for(let r of rows){let v=r[k];if(Number.isFinite(v))points+=(prev?'L':'M')+x(r[0])+' '+y(v);prev=Number.isFinite(v)}
+ if(points)svg+='<path d="'+points+'" stroke="'+(k===1?'#007566':'#3868cf')+'" stroke-width="2.4" fill="none"/>';
+ }
+ const hit=rows.find(r=>r[4]);
+ if(hit)svg+='<path d="M'+x(hit[0])+' 28V125" stroke="#dc573c" stroke-width="2"/><text fill="#b63d26" x="'+Math.min(675,x(hit[0])+7)+'" y="38">위험 감지</text>';
+ return svg+'<text x="44" y="146">'+fmt(lo,2)+'</text><text x="776" y="146" text-anchor="end">'+fmt(hi,2)+'</text></g></svg>';
+}
+// 선택한 회차의 수치와 근거 자료를 표시한다.
+function pick(i){
+ idx=i;let r=doc.runs[i],m=r.metrics;
+ showHealth('health',r.health,false,r.monitor);
+ $('numbers').hidden=$('checks').closest('table').hidden=r.case==='monitor';
+ [...$('runs').children].forEach((b,k)=>b.classList.toggle('active',i===k));
+ text('title',doc.cases[r.case]+'  ·  '+r.source);$('badge').innerHTML=badge(r.status);text('desc',[r.note||r.event,r.monitor==null?'':r.monitor?'상태 진단 ON':'상태 진단 OFF'].filter(Boolean).join(' · '));
+ let nums=r.case==='full'?[['두 대 배치',fmt(m.deploy_s,3,' 초')],['R2 후방 거리',fmt(m.gap_m,3,' m')]]:[['일반음 발행',fmt(m.warn,0,' 회')],['사이렌 발행',fmt(m.urgent,0,' 회')]];
+ nums.push(['감지 TTC',fmt(m.ttc_s,2,' 초')],['긴급 명령 전환',fmt(m.switch_ms,2,' ms')]);
+ $('numbers').innerHTML=nums.map(([k,v])=>'<div class="num"><small>'+k+'</small><b>'+v+'</b></div>').join('');
+ $('graph').innerHTML=graph(r.series);
+ const pos=v=>v?'('+v.slice(0,2).map(t=>fmt(t)).join(', ')+')':'—';
+ $('coords').innerHTML=Object.entries(r.coords?.target||{}).map(([k,v])=>'<b>'+esc(k)+'</b>　목표 '+pos([v.x,v.y])+' m　→　실측 '+pos(r.coords?.pose?.[k])+' m'+(r.coords?.amcl?.[k]?'　AMCL 추정 '+pos(r.coords.amcl[k])+' m':'')).join('<br>');
+ $('checks').innerHTML=r.checks.map(c=>'<tr>'+c.slice(0,3).map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+badge(c[3])+'</td></tr>').join('');
+ $('files').innerHTML=(r.files||[]).map(f=>link(f.endsWith('.mp4')?'영상 보기':f.split('/').at(-1),f)).join('');
+ $('condition').value=r.case;stats();
+}
+// 누락을 제외한 조건별 표본 수와 통계를 표시한다.
+function stats(){
+ const c=$('condition').value,rows=doc.runs.filter(r=>r.case===c);
+ if(c==='monitor')text('count','실기 진단 · 수신 기록');else text('count',doc.cases[c]+'  ·  '+rows.length+'회 중 '+rows.filter(r=>r.status==='PASS').length+'회 통과');
+ $('stats').innerHTML=doc.stats.filter(r=>r.case===c).map(r=>'<tr><td>'+esc(labels[r.metric]||r.metric)+'</td><td>'+r.n+'</td>'+['mean','min','max','p95'].map(k=>'<td>'+fmt(r[k])+'</td>').join('')+'</tr>').join('');
+ $('dist').innerHTML=c==='full'?[['deploy_s',0,20,'두 대 배치 · 0 ~ 20초'],['gap_error_cm',-10,10,'R2 후방 오차 · −10 ~ +10 cm']].map(([key,l,h,t])=>'<div><b>'+t+'</b>'+rows.map((r,i)=>{let v=r.metrics[key];return '<div class="stripe"><span>'+(i+1)+'회</span><div>'+(Number.isFinite(v)?'<i style="left:'+Math.max(0,Math.min(100,(v-l)*100/(h-l)))+'%;background:'+(v<l||v>h?'#bc4329':'#00685e')+'"></i>':'')+'</div><b>'+fmt(v)+'</b></div>'}).join('')+'</div>').join(''):'';
+}
+$('condition').onchange=stats;
+// 실행 이력과 회차별 화면을 새로 구성한다.
+function display(obj){
+ doc=obj;base=boot?'':'/results/'+encodeURIComponent(doc.name)+'/';text('id',doc.name);
+ const n=doc.runs.length,N=doc.plan.cases?.length*doc.plan.repeat||n;
+ $('total').innerHTML='<b>'+doc.runs.filter(r=>r.status==='PASS').length+' / '+N+'</b> 통과　·　'+n+'회 기록';
+ $('content').hidden=!n;if(!n)return;
+ $('condition').innerHTML=[...new Set(doc.runs.map(r=>r.case))].map(k=>'<option value="'+esc(k)+'">'+esc(doc.cases[k])+'</option>').join('');
+ if(doc.runs[0].case==='monitor')text('total','읽기 전용 · 주행 판정 제외');
+ $('runs').innerHTML=doc.runs.map((r,i)=>'<button class="run"><span><small>'+String(i+1).padStart(2,'0')+'</small>'+esc(doc.cases[r.case])+'</span>'+badge(r.status)+'</button>').join('');
+ [...$('runs').children].forEach((b,i)=>b.onclick=()=>pick(i));
+ $('more').innerHTML=link('회차 CSV','metrics.csv')+link('통계 CSV','summary.csv')+link('JSON','report.json');
+ text('explain',doc.runs[0].source==='Gazebo'?'모의 사고 감지부터 두 대 도착까지는 시뮬레이션 시각을 사용합니다. 지연은 같은 PC의 단조 시계로 측정합니다. 사고 차로 배치와 R2 명령 발행 기준이며 실물 부저·실제 관제 성능은 별도 검증 대상입니다.':'수집기 수신 시각 기준입니다. AMCL 추정값은 실측 좌표 판정에서 제외합니다. 미검증은 해당 판정에 필요한 근거가 부족하다는 뜻입니다.');
+ pick(0);
+}
+// 서버 오류를 확인한 뒤 응답 데이터를 읽는다.
+async function fetchJSON(path,options){
+ const r=await fetch(path,{cache:'no-store',...options}),v=await r.json();
+ if(!r.ok)throw Error(v.message||'요청 실패');return v;
+}
+// 선택한 폴더의 보고서를 연다.
+async function loadSession(id){
+ if(id)display(await fetchJSON('/results/'+encodeURIComponent(id)+'/report.json'));
+}
+$('sessions').onchange=()=>loadSession($('sessions').value);
+// 실행 상태와 센서 표본을 주기적으로 갱신한다.
+async function tick(){
+ try{
+ const s=await fetchJSON('/status');
+ if(!$('cases').children.length)$('cases').innerHTML=Object.entries(s.cases).map(([key,name])=>'<label><input type="checkbox" value="'+key+'" '+(key==='full'?'checked':'')+'> '+esc(name)+'</label>').join('');
+ $('settings').disabled=s.busy;$('running').hidden=!s.busy;
+ showHealth('liveHealth',s.busy?s.live.health:s.field,true,s.busy&&s.live.monitor);
+ if(s.busy){
+ let now=s.live, row=now.series?.at(-1);
+ text('news',now.case?[now.i+'번째 · '+s.cases[now.case],now.phase,...Object.entries(now.pos).map(([k,v])=>k+' ('+v.map(v=>fmt(v,2)).join(', ')+')'),row?'간격 '+fmt(row[1],2,' m')+'  ·  속도 '+fmt(row[2],2,' m/s')+'  ·  TTC '+fmt(row[3],2,' s'):''].filter(Boolean).join('   /   '):'시험 준비 중');
+ $('livePlot').innerHTML=graph(now.series);
+ }
+ if(s.error)text('message',s.error);
+ const changed=historyKey!==s.folders.join('|');
+ if(changed||lastBusy&&!s.busy){
+ const firstVisit=!historyKey;
+ historyKey=s.folders.join('|');$('sessions').hidden=!s.folders.length;
+ $('sessions').innerHTML=s.folders.map(id=>'<option>'+esc(id)+'</option>').join('');
+ if(s.folders.length){
+ const preferred=firstVisit&&s.folders.find(id=>id.endsWith('_gazebo'));
+ $('sessions').value=preferred||s.folders[0];await loadSession($('sessions').value);
+ }
+ }
+ lastBusy=s.busy;
+ }catch(e){text('message','서버 연결 확인 · '+e.message)}
+ setTimeout(tick,850);
+}
+// 현재 탭의 검증 토큰을 붙여 시험을 시작하거나 중단한다.
+async function request(path,body={}){
+ try{
+ text('message','');await fetchJSON(path,{method:'POST',headers:{'Content-Type':'application/json','X-Verify':token},body:JSON.stringify(body)});
+ if(path==='/run')$('settings').disabled=true;
+ }catch(e){text('message',e.message)}
+}
+$('launch').onclick=()=>{
+ const cases=[...$('cases').querySelectorAll(':checked')].map(c=>c.value);
+ if(!cases.length||!$('repeat').reportValidity())return text('message','시나리오와 반복 횟수를 확인하세요.');
+ if($('record').checked&&!cases.includes('full'))return text('message','영상 저장은 전체 주행에서 사용할 수 있어요.');
+ request('/run',{cases,monitor:$('monitor').checked,repeat:Number($('repeat').value),record:$('record').checked,gui:$('gui').checked});
+};
+$('cancel').onclick=()=>request('/stop');
+if(boot)display(boot);else{$('setup').hidden=false;tick()}
+</script></html>

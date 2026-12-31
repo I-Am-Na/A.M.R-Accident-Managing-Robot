@@ -1,22 +1,26 @@
 """
 ===============================================================================
-[파일 역할] R2 후방 경고를 주행 프로세스와 독립적으로 실행한다.
-[소속 파트] robot / amr_navigation, R2에서만 실행
+[파일 역할] Gazebo의 모의 도착·위험·승인 메시지를 경고 로직에 전달한다.
+[소속 파트] robot / amr_navigation, 시험 전용, 실물에서 실행 금지
 [핵심 로직] 내부 도착 알림 검사 → 주의음 → 긴급 사이렌 → 관제 종료 승인 시 해제
 [입출력 계약] 내부 ~/arrived, ~/evade_signal, ~/return_dock은 String JSON이다.
              출력은 /cmd_audio(AudioNoteVector)와 내부 ~/stopped(String)다.
 [의존성/참고] r2_warning.py, 계약 V1.1 §2·3.1 및 SDD의 HANDOVER 조건
-[실행 조건] 인증된 브리지가 종료 승인을 전달한다. Nav2나 주행 모듈에 의존하지 않는다.
+[실행 조건] 로컬 도메인 83에서만 실행한다. Nav2나 주행 모듈에 의존하지 않는다.
              사건마다 한 번 실행하며 단일 실행기에서 도착·종료 콜백을 순차 처리한다.
 ===============================================================================
 """
 
 import json
+import os
+import sys
+from pathlib import Path
 
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from r2_warning import R2Warning
 
 
@@ -26,6 +30,10 @@ class WarningNode(Node):
     def __init__(self):
         """이전 사건을 재생하지 않도록 RELIABLE·VOLATILE로 내부 단발 신호를 연결한다."""
         super().__init__("r2_warning")
+        if (self.context.get_domain_id() != 83 or not self.get_parameter("use_sim_time").value
+                or os.getenv("ROS_AUTOMATIC_DISCOVERY_RANGE") != "LOCALHOST"
+                or os.getenv("ROS_DISCOVERY_SERVER") or os.getenv("ROS_STATIC_PEERS")):
+            raise RuntimeError("로컬 Gazebo R2 시험에서만 실행할 수 있습니다.")
         self.warning = R2Warning(self)
         self.stopped = self.create_publisher(String, "~/stopped", 1)
         self.create_subscription(String, "~/arrived", self.arrive, 1)

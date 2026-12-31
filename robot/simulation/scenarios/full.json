@@ -1,0 +1,54 @@
+{
+  "R1": {
+    "start": [
+      -1.61,
+      -1.185,
+      0.0
+    ],
+    "patrol": [
+      2.92,
+      -1.185,
+      0.0
+    ],
+    "dispatch": {
+      "type": "dispatch_emergency",
+      "event_id": "EVT-TRACK-001",
+      "target_robot": "R1",
+      "role": "LAB_FRONT",
+      "enable_warning": false
+    }
+  },
+  "R2": {
+    "start": [
+      -3.21,
+      -1.185,
+      0.0
+    ],
+    "patrol": [
+      1.32,
+      -1.185,
+      0.0
+    ],
+    "dispatch": {
+      "type": "dispatch_emergency",
+      "event_id": "EVT-TRACK-001",
+      "target_robot": "R2",
+      "role": "REAR_GUARD",
+      "enable_warning": true
+    }
+  },
+  "incident": {
+    "x": 0.63,
+    "y": -0.435,
+    "yaw": 0.0,
+    "length": 0.6,
+    "shoulder_offset": 0.0,
+    "front_gap": 2.0
+  },
+  "formation": {
+    "spacing": 1.6,
+    "shoulder_y": -1.185,
+    "detect_range": 1.26,
+    "pass_margin": 0.65
+  }
+}

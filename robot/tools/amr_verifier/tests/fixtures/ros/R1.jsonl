@@ -1,0 +1,21 @@
+{"t": 1798649008.5237303, "mono": 143928.978731338, "key": "begin", "data": {"role": "R1", "domain": 82, "topics": {"pose": "/amcl_pose", "odom": "/odom", "dispatch": "/lab/dispatch", "ack": "/lab/mission_ack", "action": "/navigate_to_pose/_action/status"}}}
+{"t": 1798649012.905715, "mono": 143933.360716163, "key": "odom", "data": 3.16980093991473e-29}
+{"t": 1798649016.1007829, "mono": 143936.555786248, "key": "action", "data": {"ac19300b96bf426fb035458b421a8673": 2}}
+{"t": 1798649020.1642408, "mono": 143940.61924186, "key": "dispatch", "data": {"type": "dispatch_emergency", "event_id": "EVT-TRACK-001", "target_robot": "R1", "role": "LAB_FRONT", "enable_warning": false, "target_pose": {"x": 2.9299999999999997, "y": -0.435, "yaw": 3.141592653589793}}}
+{"t": 1798649020.164871, "mono": 143940.619871697, "key": "ack", "data": {"type": "mission_ack", "event_id": "EVT-TRACK-001", "robot_id": "R1", "mission": "DISPATCH_EMERGENCY", "status": "ACCEPTED", "timestamp": "2026-12-30T16:43:40.164+00:00", "detail": "cancel_patrol_requested"}}
+{"t": 1798649020.1650252, "mono": 143940.620025249, "key": "action", "data": {"ac19300b96bf426fb035458b421a8673": 3}}
+{"t": 1798649020.1726835, "mono": 143940.627684691, "key": "action", "data": {"ac19300b96bf426fb035458b421a8673": 5}}
+{"t": 1798649020.1819146, "mono": 143940.636916278, "key": "action", "data": {"ac19300b96bf426fb035458b421a8673": 5, "f9be8440087b45228bcff38b9f75d48e": 2}}
+{"t": 1798649027.0321677, "mono": 143947.487168949, "key": "action", "data": {"ac19300b96bf426fb035458b421a8673": 5, "f9be8440087b45228bcff38b9f75d48e": 4}}
+{"t": 1798649027.036698, "mono": 143947.491699257, "key": "action", "data": {"ac19300b96bf426fb035458b421a8673": 5, "f9be8440087b45228bcff38b9f75d48e": 4, "b9a2a8326bc24b34ac78d5afe84a8462": 2}}
+{"t": 1798649035.1963575, "mono": 143955.651358194, "key": "pose", "data": [2.9458912502637924, -0.4428462680893888, "map"]}
+{"t": 1798649035.2709537, "mono": 143955.725955282, "key": "pose", "data": [2.9484213090839524, -0.4432633368417276, "map"]}
+{"t": 1798649035.3718877, "mono": 143955.826889791, "key": "pose", "data": [2.945844115483644, -0.44445803363990477, "map"]}
+{"t": 1798649035.4757369, "mono": 143955.93073891, "key": "pose", "data": [2.94505162747559, -0.44382649380713446, "map"]}
+{"t": 1798649035.5787706, "mono": 143956.033772242, "key": "pose", "data": [2.9438449007327794, -0.4437436929987637, "map"]}
+{"t": 1798649035.6372216, "mono": 143956.09222454, "key": "action", "data": {"ac19300b96bf426fb035458b421a8673": 5, "f9be8440087b45228bcff38b9f75d48e": 4, "b9a2a8326bc24b34ac78d5afe84a8462": 4}}
+{"t": 1798649035.64507, "mono": 143956.100072683, "key": "ack", "data": {"type": "mission_ack", "event_id": "EVT-TRACK-001", "robot_id": "R1", "mission": "DISPATCH_EMERGENCY", "status": "ARRIVED", "timestamp": "2026-12-30T16:43:55.644+00:00", "detail": "nav2_goal_reached"}}
+{"t": 1798649035.692697, "mono": 143956.147698167, "key": "pose", "data": [2.943575834328654, -0.4428171447944132, "map"]}
+{"t": 1798649035.7841043, "mono": 143956.239105888, "key": "pose", "data": [2.9458124386554627, -0.44069659340081907, "map"]}
+{"t": 1798649052.917747, "mono": 143973.372749223, "key": "action", "data": {"91a08f296d414efabe555b1f98f53211": 2}}
+{"t": 1798649056.5510752, "mono": 143977.006075074, "key": "end", "data": {}}
