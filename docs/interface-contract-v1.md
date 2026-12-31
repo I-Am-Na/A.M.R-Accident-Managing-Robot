@@ -118,6 +118,26 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 ```
 > *`mission` ∈ `DISPATCH_EMERGENCY`, `EVADE`, `RETURN_DOCK`, `SAFE_HOLD` / `status` ∈ `ACCEPTED`, `ARRIVED`, `FAILED`*
 
+* **`RETURN_DOCK` 복귀·도킹 운영 규칙 및 `FAILED` `detail` 표준 코드**
+  * **시간 제한 및 재시도**: 종료 승인(`return_dock`) 수신 시 사건 번호·충전독 좌표·현재 위치 검증 후 `ACCEPTED` 송신 → Nav2 미연결·초기화 거절 시 **최대 5초(`nav_wait_sec=5`, 0.5초 주기 재요청)** 대기 → 승인 시점부터 도킹 완료까지 **전체 2분(`return_timeout_sec=120`, 재시도 1회 `max_retries=1` 포함)** 제한.
+  * **실패 처리 원칙**: 재시도 실패 또는 2분 초과 시 그 자리에 정지하고 `mission_ack(mission="RETURN_DOCK", status="FAILED", detail=...)`를 송신합니다. **복귀·도킹 실패는 `SAFE_HOLD`로 잠그지 않으며**, 로봇이 스스로 재출발하거나 순찰을 재개하지 않습니다. 관제가 원인을 확인한 뒤 `return_dock`을 재승인하면 즉시 재출발하며 2분 제한을 새로 산정합니다.
+  * **`return_timeout` 예시**:
+    ```json
+    { "type": "mission_ack", "event_id": "EVT-20261230-001", "robot_id": "R1", "mission": "RETURN_DOCK", "status": "FAILED", "detail": "return_timeout", "timestamp": "2026-12-30T11:37:00.000+09:00" }
+    ```
+  * **`RETURN_DOCK` 실패 `detail` 코드 목록**:
+    | `detail` | 의미 | 관제 대응 |
+    | :--- | :--- | :--- |
+    | `return_timeout` | 승인 후 전체 2분 내 도킹 미완료 | 위치·영상으로 원인 확인 후 `return_dock` 재승인 |
+    | `nav_unavailable` | Nav2가 5초 내 준비되지 않아 출발 불가 | Nav2 상태 확인 후 `return_dock` 재승인 |
+    | `return_blocked` | Nav2가 주행 불가로 2회(최초+재시도 1회) 판단 | 장애물 제거 후 `return_dock` 재승인 |
+    | `dock_failed` | 충전독 앞 도착 후 도킹 실패 | 충전독·로봇 위치 확인 후 재승인 |
+    | `event_mismatch` | 승인된 `event_id` 불일치 | 사건 번호 확인 |
+    | `localization_unknown` | 로봇 위치 추정 불가(`AMCL UNKNOWN`) | 초기 위치(`/initialpose`) 재설정 |
+    | `dock_pose_unset` | 설정 파일에 충전독 앞 좌표 미입력 | `r1/r2_return_dock.yaml` 좌표 설정 |
+    | `safe_hold` | 복귀 중 관제 정지(`safe_hold`) 수신 | 복구 승인(`recover_safe_hold`) 후 종료 재승인 |
+    | `new_emergency` | 복귀 중 신규 사고 발생 | 신규 사고 대응 전환 |
+
 * **`evade_signal` (R2 비정상 접근 감지 시 — PC 2 → PC 3, `≤ 0.5s` 최우선)**
 ```json
 {
@@ -189,6 +209,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 { "type": "recover_safe_hold", "next_state": "PRECHECK", "operator_id": "op_01", "timestamp": "2026-12-30T11:33:00.000+09:00" }
 { "type": "return_dock", "event_id": "EVT-20261230-001", "operator_id": "op_01", "timestamp": "2026-12-30T11:35:00.000+09:00" }
 ```
+> *`RETURN_DOCK` 실패(`FAILED`) 이후 관제가 `return_dock`을 재발행하면 로봇은 즉시 재출발하며 전체 2분 타이머를 새로 시작합니다.*
 
 ---
 
@@ -197,7 +218,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 PC 3 서버가 관제 브라우저 UI로 실시간 상태를 푸시합니다.
 
 * **푸시 메시지 타입**:
-  * `robot_state_update`: R1·R2 최신 `map_position`, `state`, `battery_pct`, `latency_ms`, `warning_status`
+  * `robot_state_update`: R1·R2 최신 `map_position`, `state`, `battery_pct`, `latency_ms`, `warning_status` *(및 `RETURN_DOCK` `FAILED` 수신 시 로봇별 실패 사유 `detail` 포함 표시)*
   * `alert_snapshot` (`≤ 3.0s`): 사고·회피·포트홀·음주/졸음 의심 스냅샷 URL + 메타데이터 실시간 알림 카드
   * `fsm_transition`: 전체 시스템 상태 변화 및 `event_id` 갱신 알림
 

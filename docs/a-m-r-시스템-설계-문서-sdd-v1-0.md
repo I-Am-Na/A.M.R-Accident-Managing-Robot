@@ -103,8 +103,8 @@
 | **`WARN`** | Vision(PC1·2) · AMR · PC 3 | `배치 즉시 R1 인원확인·부저 대피유도 수행 중, 접근 차량 TTC ≤ 3.0s 또는 TTE ≤ 5.5s?` | **R2→PC3→R1 `evade_signal` 선중계(`≤0.5s`)** → `EVAC` | R2 후방 부저 주의 비프음 & R1 부저 유도 알림음 기반 기본 대피 유도 유지 |
 | **`EVAC`** | Vision(PC1) · AMR | `긴급 사이렌 격상 후 잔여 인원 재확인(≤1.5s) & evac_path_safe?` | **긴급 사이렌 패턴(`/cmd_audio`)** + 긴급 대피 경보 + R1 자체 안전 회피 | `UNKNOWN` 보고 · 위험 방향 안내 차단 · 안전 정지 |
 | **`HANDOVER`** | 모니터링(PC 3) | `관제 담당자 수동 대피 확인 & 종료 승인?` | `WS return_dock` 발행(`≤5.0s`) → `RETURN / DOCK` | 후방 경고 유지(`≤3.0s` 간격), 자동 철수 금지 |
-| **`RETURN / DOCK`** | AMR | `복귀 경로 안전 & /dock 성공(≥90%)?` | `PATROL / IDLE` 전환 *(2단계 `≤5.0s` 재개)* | 재시도 또는 관제 개입 요청 |
-| **`SAFE_HOLD`** *(전 구간 예외)* | 전 파트 | `통신 >0.5s / UNKNOWN / 위험 저전압 / 수동 정지?` | Nav2 Cancel + `/cmd_vel=0.0`(`≤1.0s`), PC 3 관제 UI 긴급 알림 대체, `downtime_logs` 기록 | 현재 상태 유지 |
+| **`RETURN / DOCK`** | AMR | `승인 후 2분 내(재시도 1회 포함) 안전 복귀 & /dock 완료(≥90%)?` | `ARRIVED` 보고 → `PATROL / IDLE` 전환 *(2단계 `≤5.0s` 재개)* | Nav2 최대 5초 대기, 주행·도킹 실패 시 1회 재시도; 재시도 실패·2분 초과 시 정지 후 `FAILED(detail)` 보고 및 관제 재승인 대기 *(`SAFE_HOLD` 미잠금, 자동 재출발/순찰 금지)* |
+| **`SAFE_HOLD`** *(전 구간 예외)* | 전 파트 | `통신 >0.5s / UNKNOWN / 위험 저전압 / 수동 정지 / 배치 중 경로 막힘?` *(복귀 중 막힘 제외)* | Nav2 Cancel + `/cmd_vel=0.0`(`≤1.0s`), PC 3 관제 UI 긴급 알림 대체, `downtime_logs` 기록 | 현재 상태 유지 |
 
 ---
 
@@ -133,8 +133,9 @@
 
 3. **커스텀 제어 노드 (`.py`) 설계**
    * **`amr_bridge_node.py`**: `/amcl_pose`, `/battery_state`, `/dock_status` 구독 → `0.2s` 주기로 PC 3 `WS telemetry` 송신 및 중앙 명령(`start_patrol`, `dispatch_emergency`, `evade_command`, `return_dock`, `safe_hold`, `recover_safe_hold`) 수신·`mission_ack` 회신.
-   * **`patrol_and_deploy_node.py`**: 의미 지도 로드 → `start_patrol` 시 `/undock` 및 순찰 waypoint 반복 주행 → `dispatch_emergency` 수신 시 기존 Goal 즉시 Cancel 후 R1 전방 / R2 후방(`2.00±0.10m`) `/navigate_to_pose` 실행(`≤20.0s`) → `return_dock` 시 안전 경로 복귀 및 `/dock` 실행.
-   * **`failsafe_monitor_node.py`**: Heartbeat `>0.5s`, AMCL `UNKNOWN`, 위험 저전압, 경로 막힘 감지 시 즉시 Nav2 Goal Cancel + `/cmd_vel = 0.0` 발행(`≤1.0s`) + Create3 부저(`/cmd_audio`) 및 PC 3 관제 UI 긴급 알림 연동 *(로봇 OLED/LED 1단계 제외)*.
+   * **`patrol_and_deploy_node.py`**: 의미 지도 로드 → `start_patrol` 시 `/undock` 및 순찰 waypoint 반복 주행 → `dispatch_emergency` 수신 시 기존 Goal 즉시 Cancel 후 R1 전방 / R2 후방(`2.00±0.10m`) `/navigate_to_pose` 실행(`≤20.0s`). *(※ `return_dock` 처리는 아래 `return_dock_node.py`로 분리 구현되었으며, 최종 담당 노드 통합 여부는 주행 파트 합의 후 확정)*
+   * **`return_dock_node.py` (`return_dock_core.py`, R1·R2 공통)**: `return_dock` 수신 시 사건 번호·충전독 앞 좌표(`dock_approach_pose`)·현재 위치 검증 후 `ACCEPTED` 발행 → Nav2 미연결·거절 시 최대 `5초`(`nav_wait_sec=5`, `0.5s` 간격 재요청) 대기 → 승인부터 도킹까지 **전체 `120초`(`return_timeout_sec=120`)** 내 복귀 주행 및 `/dock` 실행(주행·도킹 실패 시 `max_retries=1` 1회 재시도). 재시도 실패 또는 2분 초과 시 정지 후 `mission_ack(RETURN_DOCK, FAILED, detail)` 9종(`return_timeout`, `nav_unavailable`, `return_blocked`, `dock_failed`, `event_mismatch`, `localization_unknown`, `dock_pose_unset`, `safe_hold`, `new_emergency`)을 보고하고 관제 재승인을 대기하며, **`SAFE_HOLD`로 잠그거나 자동 재출발/순찰을 수행하지 않습니다.** (설정: `config/r1_return_dock.yaml`, `config/r2_return_dock.yaml`)
+   * **`failsafe_monitor_node.py`**: Heartbeat `>0.5s`, AMCL `UNKNOWN`, 위험 저전압, 비상 배치 중 경로 막힘 감지 시 즉시 Nav2 Goal Cancel + `/cmd_vel = 0.0` 발행(`≤1.0s`) + Create3 부저(`/cmd_audio`) 및 PC 3 관제 UI 긴급 알림 연동 *(로봇 OLED/LED 1단계 제외 / 단, `RETURN/DOCK` 복귀 중 길 막힘·도킹 실패는 `SAFE_HOLD` 대상에서 제외)*.
    * **배터리 보호 분기**: `PRECHECK` 기준 미만 → 출동 금지(`IDLE`/충전 유지) / 평시(`PATROL`) 저전압 → 순찰 중단·자동 `/dock` + `downtime_logs(CHARGING)` / 전 구간 위험 저전압 → 즉시 `SAFE_HOLD` + `downtime_logs(SAFE_HOLD)`.
 
 ---
@@ -164,7 +165,7 @@
    * **FSM 오케스트레이션**: R1·R2의 `telemetry(0.2s)`와 Vision 이벤트를 통합해 단일 `event_id` 중심으로 전체 상태 전이를 통제합니다.
    * **선(先)중계 비동기 파이프라인**: PC 2로부터 `evade_signal` 수신 시 **DB 저장/로깅을 기다리지 않고** `evade_command`를 PC 1로 즉시 포워딩(`≤0.5s`)한 뒤 백그라운드 태스크로 `event_history`를 기록합니다.
    * **Heartbeat 감시 및 기본값 보완**: 로봇별 마지막 `telemetry` 수신 후 `>0.5s` 경과 시 즉시 `SAFE_HOLD` 전환 및 `downtime_logs(COMM_LOSS)` 기록. 로봇 페이로드에 없는 DB 필수 필드는 서버가 기본값(`segment_id="POC-SEG-01"`, `risk_state="UNKNOWN"`, `evacuation_status="PENDING"`, `resolution="OPEN"`)으로 자동 보완합니다.
-   * **인증 및 Human-in-the-Loop 통제**: `POST /api/auth/login`·`logout` 기반 담당자 세션/토큰 인증을 강제하며(미인증 조작 `401/403` 차단), 자동 대피 완료·자동 철수를 금지하고 오직 담당자의 `[대피 확인]`·`[인계 기록]`·`[종료 승인]` 시에만 `return_dock`을 발행합니다.
+   * **인증 및 Human-in-the-Loop 통제**: `POST /api/auth/login`·`logout` 기반 담당자 세션/토큰 인증을 강제하며(미인증 조작 `401/403` 차단), 자동 대피 완료·자동 철수를 금지하고 오직 담당자의 `[대피 확인]`·`[인계 기록]`·`[종료 승인]` 시에만 `return_dock`을 발행합니다. `RETURN_DOCK`의 `FAILED(detail)` 수신 시 해당 로봇과 실패 사유를 관제 UI에 표시하고, 담당자 확인 후 `return_dock` 재승인(2분 타이머 초기화)을 지원합니다.
 
 2. **관제 모니터링 웹 UI 와이어프레임 (`web/frontend/`)**
 ```text
@@ -265,6 +266,7 @@
   | **위치 불확실** | AMCL 공분산 초과 (`localization_ok=false`) | 신규 주행 차단, `SAFE_HOLD`, `downtime_logs(SAFE_HOLD)` | `/initialpose` 재정렬(`≤0.15m`) 후 관제 복구 승인 |
   | **저전압** | 평시 저전압 / 전 구간 위험 저전압 | 평시: 자동 `/dock`(`CHARGING`) / 위험: 즉시 `SAFE_HOLD` + 대체 경고 | 충전독 복귀·충전 완료 후 `PRECHECK` 통과 |
   | **센서·추론·부저 장애** | 추론 `>0.5s`·조명 저하 / 부저 장애 | OpenCV Fallback 또는 `UNKNOWN` 차단 / PC 3 관제 UI 긴급 알림 대체 *(OLED/LED 1단계 제외)* | 정상화 확인 또는 관제 수동 개입(`manual-emergency`) |
+  | **복귀·도킹 실패 (`SAFE_HOLD` 제외)** | `RETURN_DOCK` 2분 초과, Nav2 5초 미준비, 주행/도킹 재시도 실패 등 | **비상정지(`SAFE_HOLD`) 미잠금**, 제자리 정지 후 `mission_ack(FAILED, detail)` 보고 (자동 재출발·순찰 금지) | 관제 UI에서 로봇·`detail` 사유 확인 후 원인 조치 및 `return_dock` 재승인(2분 초기화) |
 
 ---
 

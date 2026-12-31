@@ -458,12 +458,12 @@ def build():
     d.v("op_hand_ok", "현장 인계 저장 (events + history)<br><small>R2 후방 경고 유지 · 종료 확인 가능</small>", 248, 168, 330, 52, S_BOX, parent="g_op")
 
     d.v("op_d_cls", "선행 승인 &amp;<br>복귀 조건 OK?", 46, 286, 138, 68, S_DIA, parent="g_op")
-    d.v("op_cls_ok", "종료 승인 저장 (operator_id · 시각)<br><small>WS return_dock 명령 전송</small>", 248, 294, 330, 52, S_BOX_B, parent="g_op")
+    d.v("op_cls_ok", "종료 승인 저장 (operator_id · 시각)<br><small>WS return_dock 전송 (실패 시 재승인)</small>", 248, 294, 330, 52, S_BOX_B, parent="g_op")
 
-    d.v("op_d_ack", "로봇 복귀 &amp;<br>도킹 완료?", 46, 416, 138, 68, S_DIA, parent="g_op")
+    d.v("op_d_ack", "2분 내 복귀 &amp;<br>도킹 완료?", 46, 416, 138, 68, S_DIA, parent="g_op")
     d.v("op_done", "복귀 완료 표시 (history ACK)<br><small>사건 최종 마감 (resolution)</small>", 248, 424, 330, 52, S_BOX_B, parent="g_op")
 
-    d.v("op_rej", "거절 · 잠금 · 미확인 사유 반환 (HTTP 403/409)<br><small>실패/미확인 로봇 구분 표시</small>", 46, 546, 532, 62, S_BOX, parent="g_op")
+    d.v("op_rej", "거절 · 잠금 · 복귀 실패 사유 표시 (HTTP 403/409 · WS FAILED)<br><small>return_timeout·nav_unavailable·blocked 등 로봇별 표시 → 재승인</small>", 46, 546, 532, 62, S_BOX, parent="g_op")
 
     # Row 3: 영상 중계 & 증빙 사진 조회
     d.v("g_media", "실시간 영상 중계 (HTTP MJPEG) &amp; 증빙 사진 조회 (DB BLOB)", 24, 1054, 798, 236, S_SUB, parent="z_pc3")
@@ -636,12 +636,12 @@ def build():
     d.e("e_d1_ev1", "d1_ack", "e1_rx", "즉시 인원·유도", parent="z_pc1", waypoints=[(596, 562), (596, 704), (101, 704)], extra="exitX=1;exitY=0.75;entryX=0.5;entryY=0;")
 
     # Row 4: R1 복귀·충전 도킹
-    d.v("g_ret1", "④ R1 종료 승인 후 안전 복귀 &amp; 자동 도킹 (Action /dock)", 20, 986, 1100, 200, S_SUB, parent="z_pc1")
-    d.v("rt1_cmd", "WS return_dock 수신<br><small>종료 승인 확인</small>", 18, 44, 168, 54, S_BOX_B, parent="g_ret1")
-    d.v("rt1_nav", "안전 경로 복귀<br>&amp; /dock 실행", 232, 44, 160, 54, S_BOX, parent="g_ret1")
-    d.v("rt1_d", "도킹 완료?<br><small>is_docked</small>", 438, 36, 114, 70, S_DIA, parent="g_ret1")
-    d.v("rt1_no", "도킹 재시도 (실패 보고 · SAFE_HOLD)", 368, 134, 254, 42, S_BOX_S, parent="g_ret1")
-    d.v("rt1_ack", "복귀 완료 보고<br><small>WS mission_ack</small>", 610, 44, 164, 54, S_BOX, parent="g_ret1")
+    d.v("g_ret1", "④ R1 종료 승인 후 복귀 &amp; 자동 도킹 (return_dock_node · 전체 2분 · 재시도 1회)", 20, 986, 1100, 200, S_SUB, parent="z_pc1")
+    d.v("rt1_cmd", "WS return_dock 수신<br><small>검증 후 ACCEPTED</small>", 18, 44, 168, 54, S_BOX_B, parent="g_ret1")
+    d.v("rt1_nav", "Nav2 대기(≤5s) · 복귀<br>&amp; /dock (재시도 1회)", 232, 44, 160, 54, S_BOX, parent="g_ret1")
+    d.v("rt1_d", "2분 내<br>도킹 완료?", 438, 36, 114, 70, S_DIA, parent="g_ret1")
+    d.v("rt1_no", "정지 · WS FAILED(detail) 보고 (SAFE_HOLD 제외)<br><small>timeout·nav_unavailable·blocked 등 → 재승인 대기</small>", 320, 132, 350, 48, S_BOX_S, parent="g_ret1")
+    d.v("rt1_ack", "복귀 완료 보고<br><small>WS mission_ack(ARRIVED)</small>", 610, 44, 164, 54, S_BOX, parent="g_ret1")
     d.v("r1_end", "종료<br><small>순찰 재개</small>", 846, 38, 130, 66, S_TERM, parent="g_ret1")
 
     d.e("ert1_1", "rt1_cmd", "rt1_nav", "", parent="g_ret1")
@@ -651,7 +651,7 @@ def build():
     d.e("ert1_4", "rt1_ack", "r1_end", "", parent="g_ret1")
 
     # Row 5: R1 로컬 안전 감시
-    d.v("g_fs1", "R1 안전 감시 (failsafe_monitor_node · 긴급 정지 · 배터리 보호)", 20, 1216, 1100, 240, S_SUB_DASH, parent="z_pc1")
+    d.v("g_fs1", "R1 안전 감시 (failsafe_monitor_node · 긴급 정지 · 복귀 막힘 제외 · 배터리 보호)", 20, 1216, 1100, 240, S_SUB_DASH, parent="z_pc1")
     d.v("fs1_d", "긴급정지 · 단절<br>위험 저전압?", 18, 42, 152, 72, S_DIA, parent="g_fs1")
     d.v("fs1_no", "정상 감시 유지", 18, 156, 152, 46, S_BOX_S, parent="g_fs1")
     d.v("fs1_can", "Nav2 Goal 취소<br>&amp; 신규 이동 차단", 220, 50, 186, 56, S_BOX_B, parent="g_fs1")
@@ -717,12 +717,12 @@ def build():
     d.e("e_d2_n2", "d2_ack", "n2_bt", "/navigate_to_pose", parent="z_pc2", waypoints=[(604, 294), (604, 381)])
 
     # Row 3: R2 복귀·충전 도킹
-    d.v("g_ret2", "③ R2 종료 승인 후 경고 해제 · 복귀 &amp; 자동 도킹 (Action /dock)", 20, 728, 1100, 198, S_SUB, parent="z_pc2")
-    d.v("rt2_cmd", "WS return_dock 수신<br><small>후방 경고 해제</small>", 18, 44, 168, 54, S_BOX_B, parent="g_ret2")
-    d.v("rt2_nav", "안전 경로 복귀<br>&amp; /dock 실행", 232, 44, 160, 54, S_BOX, parent="g_ret2")
-    d.v("rt2_d", "도킹 완료?<br><small>is_docked</small>", 438, 36, 114, 70, S_DIA, parent="g_ret2")
-    d.v("rt2_no", "도킹 재시도 (실패 보고 · SAFE_HOLD)", 368, 132, 254, 42, S_BOX_S, parent="g_ret2")
-    d.v("rt2_ack", "복귀 완료 보고<br><small>WS mission_ack</small>", 610, 44, 164, 54, S_BOX, parent="g_ret2")
+    d.v("g_ret2", "③ R2 종료 승인 후 경고 해제 · 복귀 &amp; 자동 도킹 (return_dock_node · 전체 2분 · 재시도 1회)", 20, 728, 1100, 198, S_SUB, parent="z_pc2")
+    d.v("rt2_cmd", "WS return_dock 수신<br><small>경고 해제 · ACCEPTED</small>", 18, 44, 168, 54, S_BOX_B, parent="g_ret2")
+    d.v("rt2_nav", "Nav2 대기(≤5s) · 복귀<br>&amp; /dock (재시도 1회)", 232, 44, 160, 54, S_BOX, parent="g_ret2")
+    d.v("rt2_d", "2분 내<br>도킹 완료?", 438, 36, 114, 70, S_DIA, parent="g_ret2")
+    d.v("rt2_no", "정지 · WS FAILED(detail) 보고 (SAFE_HOLD 제외)<br><small>timeout·nav_unavailable·blocked 등 → 재승인 대기</small>", 320, 130, 350, 48, S_BOX_S, parent="g_ret2")
+    d.v("rt2_ack", "복귀 완료 보고<br><small>WS mission_ack(ARRIVED)</small>", 610, 44, 164, 54, S_BOX, parent="g_ret2")
     d.v("r2_end", "종료<br><small>순찰 재개</small>", 846, 38, 130, 66, S_TERM, parent="g_ret2")
 
     d.e("ert2_1", "rt2_cmd", "rt2_nav", "", parent="g_ret2")
@@ -732,7 +732,7 @@ def build():
     d.e("ert2_4", "rt2_ack", "r2_end", "", parent="g_ret2")
 
     # Row 4: R2 로컬 안전 감시
-    d.v("g_fs2", "R2 안전 감시 (failsafe_monitor_node · 긴급 정지 · 배터리 보호)", 20, 956, 1100, 240, S_SUB_DASH, parent="z_pc2")
+    d.v("g_fs2", "R2 안전 감시 (failsafe_monitor_node · 긴급 정지 · 복귀 막힘 제외 · 배터리 보호)", 20, 956, 1100, 240, S_SUB_DASH, parent="z_pc2")
     d.v("fs2_d", "긴급정지 · 단절<br>위험 저전압?", 18, 42, 152, 72, S_DIA, parent="g_fs2")
     d.v("fs2_no", "정상 감시 유지", 18, 156, 152, 46, S_BOX_S, parent="g_fs2")
     d.v("fs2_can", "Nav2 Goal 취소<br>&amp; 신규 이동 차단", 220, 50, 186, 56, S_BOX_B, parent="g_fs2")
