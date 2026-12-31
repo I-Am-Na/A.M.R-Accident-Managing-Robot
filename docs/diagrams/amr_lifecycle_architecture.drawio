@@ -554,7 +554,7 @@
         <mxCell id="er1_4n" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="r1_d_loc" target="r1_loc_no" parent="z_pc1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="g_v1" value="① R1 전방 영상 인식 (ROS2 /compressed 입력 → 사고 판정 → WS/REST 전송)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_pc1">
+        <mxCell id="g_v1" value="① R1 전방 영상 인식 (RT-DETRv2-S · ByteTrack · SegFormer-B0[차선책 YOLOv11] · OpenCV → 사고 판정)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_pc1">
           <mxGeometry x="20" y="212" width="1100" height="234" as="geometry" />
         </mxCell>
         <mxCell id="v1_tx" value="사고 · 사진 전송&lt;br&gt;&lt;small&gt;WS incident + REST snapshot&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v1">
@@ -584,7 +584,7 @@
         <mxCell id="v1_roi" value="승인 의미지도 (road_observation)&lt;br&gt;&lt;small&gt;/robot1/vision/road_observation&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v1">
           <mxGeometry x="792" y="118" width="290" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="v1_s2" value="[2단계 점선] 평시 택1: 포트홀·차선(이현상) / 인원추적(김혜윤) / 이상주행 ViT(송세진) — 비상 시 즉시 중단" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#FAFAFA;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#374151;rounded=1;arcSize=4;" vertex="1" parent="g_v1">
+        <mxCell id="v1_s2" value="[2단계 점선] 평시 택1: 포트홀·차선 SegFormer-B0(차선책 YOLOv11)(이현상) / 인원추적(김혜윤) / 이상주행(송세진) — 비상 시 즉시 중단" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#FAFAFA;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#374151;rounded=1;arcSize=4;" vertex="1" parent="g_v1">
           <mxGeometry x="16" y="192" width="1066" height="32" as="geometry" />
         </mxCell>
         <mxCell id="ev1_1" value="tracks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.35;" edge="1" source="v1_det" target="v1_jud" parent="g_v1">
@@ -905,7 +905,7 @@
         <mxCell id="ed2_3" value="아니오(막힘)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="d2_arr" target="d2_re" parent="g_dep2">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="g_v2" value="② R2 후방 경고 유지 &amp;amp; 접근 위험 추적 (RT-DETR · ByteTrack · TTC/TTE)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_pc2">
+        <mxCell id="g_v2" value="② R2 후방 경고 유지 &amp;amp; 접근 위험 추적 (RT-DETRv2-S · ByteTrack · OpenCV · TTC/TTE)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_pc2">
           <mxGeometry x="20" y="462" width="572" height="232" as="geometry" />
         </mxCell>
         <mxCell id="v2_ev" value="회피 신호·사이렌&lt;br&gt;&lt;small&gt;WS 최우선(≤0.5s)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">

@@ -586,7 +586,7 @@ def build():
     d.e("er1_4n", "r1_d_loc", "r1_loc_no", "아니오", dashed=True, parent="z_pc1")
 
     # Row 2: R1 전방 영상 인식 (우측 카메라 -> 좌측 PC 3)
-    d.v("g_v1", "① R1 전방 영상 인식 (ROS2 /compressed 입력 → 사고 판정 → WS/REST 전송)", 20, 212, 1100, 234, S_SUB, parent="z_pc1")
+    d.v("g_v1", "① R1 전방 영상 인식 (RT-DETRv2-S · ByteTrack · SegFormer-B0[차선책 YOLOv11] · OpenCV → 사고 판정)", 20, 212, 1100, 234, S_SUB, parent="z_pc1")
     d.v("v1_tx", "사고 · 사진 전송<br><small>WS incident + REST snapshot</small>", 16, 40, 186, 52, S_BOX_B, parent="g_v1")
     d.v("v1_map", "TF2 지도 좌표 변환<br><small>증빙 JPEG 캡처</small>", 238, 40, 146, 52, S_BOX, parent="g_v1")
     d.v("v1_d_acc", "사고 확정?<br><small>(정체 제외)</small>", 422, 34, 112, 66, S_DIA, parent="g_v1")
@@ -596,7 +596,7 @@ def build():
     d.v("v1_jud", "사고 판정 (V09)<br><small>접촉·방향이상 + 차로차단</small>", 580, 40, 152, 52, S_BOX_B, parent="g_v1")
     d.v("v1_det", "객체 탐지·ID유지 (RT-DETRv2-S+ByteTrack)<br><small>/robot1/vision/metric_tracks</small>", 792, 38, 290, 54, S_BOX, parent="g_v1")
     d.v("v1_roi", "승인 의미지도 (road_observation)<br><small>/robot1/vision/road_observation</small>", 792, 118, 290, 52, S_BOX, parent="g_v1")
-    d.v("v1_s2", "[2단계 점선] 평시 택1: 포트홀·차선(이현상) / 인원추적(김혜윤) / 이상주행 ViT(송세진) — 비상 시 즉시 중단", 16, 192, 1066, 32, S_SUB_DASH, parent="g_v1")
+    d.v("v1_s2", "[2단계 점선] 평시 택1: 포트홀·차선 SegFormer-B0(차선책 YOLOv11)(이현상) / 인원추적(김혜윤) / 이상주행(송세진) — 비상 시 즉시 중단", 16, 192, 1066, 32, S_SUB_DASH, parent="g_v1")
 
     d.e("ev1_1", "v1_det", "v1_jud", "tracks", parent="g_v1", extra="entryX=1;entryY=0.35;")
     d.e("ev1_1b", "v1_roi", "v1_jud", "ROI", parent="g_v1", waypoints=[(760, 144), (760, 79)], extra="entryX=1;entryY=0.75;")
@@ -700,7 +700,7 @@ def build():
     d.e("ed2_2", "d2_arr", "d2_ack", "예", parent="g_dep2")
     d.e("ed2_3", "d2_arr", "d2_re", "아니오(막힘)", dashed=True, parent="g_dep2")
 
-    d.v("g_v2", "② R2 후방 경고 유지 &amp; 접근 위험 추적 (RT-DETR · ByteTrack · TTC/TTE)", 20, 462, 572, 232, S_SUB, parent="z_pc2")
+    d.v("g_v2", "② R2 후방 경고 유지 &amp; 접근 위험 추적 (RT-DETRv2-S · ByteTrack · OpenCV · TTC/TTE)", 20, 462, 572, 232, S_SUB, parent="z_pc2")
     d.v("v2_ev", "회피 신호·사이렌<br><small>WS 최우선(≤0.5s)</small>", 16, 52, 122, 56, S_BOX_B, parent="g_v2")
     d.v("v2_d", "비정상 접근<br>위험한가?", 162, 44, 110, 72, S_DIA, parent="g_v2")
     d.v("v2_trk", "접근 차량 추적<br><small>TTC≤3s·TTE≤5.5s</small>", 296, 52, 130, 56, S_BOX, parent="g_v2")

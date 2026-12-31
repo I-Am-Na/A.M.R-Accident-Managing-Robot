@@ -21,14 +21,14 @@
 | :--- | :--- | :--- |
 | **AMR 1 (`R1` · `robot3`)** | `192.168.107.103` · `ROS_DOMAIN_ID=3` / Fast DDS **Client** (`PC1:11811`) | 전방 감독 · 인원 확인 · 대피 안내 / 센서 발행(`compressed` 640×480, 10~15fps), Create3 구동·Dock *(내부 Discovery Server Off)* |
 | **AMR 2 (`R2` · `robot11`)** | `192.168.107.111` · `ROS_DOMAIN_ID=4` / Fast DDS **Client** (`PC2:11812`) | 후방 `2.00±0.10m` 경계 · 경고 / 센서 발행(`compressed` 640×480, 10~15fps), Create3 구동·경고·Dock *(내부 Discovery Server Off)* |
-| **PC 1** (`i7 + RTX 4070`) | `ROS_DOMAIN_ID=3` / Discovery **Server** (`:11811`) + 중앙 서버 **Client** | R1 AMCL·Nav2, R1 GPU Vision(사고·인원 + 2단계 ViT 택1), 스냅샷 캡처, R1 MJPEG 송출, PC 3 브릿지 |
+| **PC 1** (`i7 + RTX 4070`) | `ROS_DOMAIN_ID=3` / Discovery **Server** (`:11811`) + 중앙 서버 **Client** | R1 AMCL·Nav2, R1 GPU Vision(`RT-DETRv2-S` + `ByteTrack` + `OpenCV`, 세그멘테이션/2단계: `SegFormer-B0` · 성능 미달 시 차선책 `YOLOv11`), 스냅샷 캡처, R1 MJPEG 송출, PC 3 브릿지 |
 | **PC 2** (서브 PC) | `ROS_DOMAIN_ID=4` / Discovery **Server** (`:11812`) + 중앙 서버 **Client** | R2 AMCL·Nav2, R2 경량 Vision(후속 접근 차량 TTC/TTE 추적), 스냅샷 캡처, R2 MJPEG(토글 시), PC 3 브릿지 |
 | **PC 3** (중앙통제·관제) | **ROS 2 미연결** / FastAPI·WebSocket **Server** | **중앙통제 오케스트레이터(2대 협업 상태 머신)**, 관제 모니터링 웹 UI(1대 선택 10fps 영상·수동 승인), 사건/스냅샷 DB, 모의 119 API 서버 |
 
 ### 1.2 공통 운영 기준
 * **공통 지도 동기화**: R1(PC 1)으로 생성·검수 승인한 `map.pgm + map.yaml` 및 의미 지도 YAML/JSON을 PC 1·PC 2에 동일 버전(`map_version`)으로 배포합니다.
 * **시간 동기화**: PC 1·PC 2·PC 3·R1·R2 모두 NTP(`chrony`)로 동기화해 통신 지연(`>0.5s`) 판정과 DB 타임스탬프 정합성을 보장합니다.
-* **비상 시 GPU 우선순위**: `EMERGENCY` 전환 즉시 PC 1의 2단계 평시 ViT 추론을 중단하고 1단계 비상 인지(인원 확인 `≤1.5s`)에 GPU를 집중합니다.
+* **비상 시 GPU 우선순위**: `EMERGENCY` 전환 즉시 PC 1의 2단계 평시 추론(`SegFormer-B0` / 차선책 `YOLOv11`)을 중단하고 1단계 비상 인지(인원 확인 `≤1.5s`)에 GPU를 집중합니다.
 
 ---
 

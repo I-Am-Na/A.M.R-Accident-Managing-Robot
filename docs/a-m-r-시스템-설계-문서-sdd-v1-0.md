@@ -57,7 +57,7 @@
 | :--- | :--- | :--- |
 | **로봇 하드웨어** | AMR 1 (`R1` · `robot3` · `192.168.107.103`), AMR 2 (`R2` · `robot11` · `192.168.107.111`) | TurtleBot4 Standard × 2 (Raspberry Pi 4B, iRobot Create3, RPLiDAR, OAK-D Pro/Lite, 자동 충전독 × 2) |
 | **연산 서버 (PC 3대)** | PC 1 / PC 2 / PC 3 | • **PC 1**: Intel i7 + NVIDIA RTX 4070 (`ROS_DOMAIN_ID=3`, Discovery Server `:11811`) — R1 Nav2 + GPU Vision<br>• **PC 2**: 서브 PC (`ROS_DOMAIN_ID=4`, Discovery Server `:11812`) — R2 Nav2 + 경량 Vision<br>• **PC 3**: 중앙 관제 PC (**ROS 2 미연결**) — FastAPI/WebSocket(`:8000`) + 관제 Web UI + SQLite DB + 모의 119 |
-| **소프트웨어 스택** | ROS 2 / AI / Web / DB | ROS 2 Jazzy, Nav2 (9개 노드), SLAM Toolbox, AMCL, Fast DDS Discovery Server, `chrony`(NTP), PyTorch / RT-DETRv2-S + ByteTrack + OpenCV Fallback, FastAPI, Uvicorn, WebSocket, SQLite (`STRICT` · `WAL` · FK 활성), React/TypeScript 관제 UI |
+| **소프트웨어 스택** | ROS 2 / AI / Web / DB | ROS 2 Jazzy, Nav2 (9개 노드), SLAM Toolbox, AMCL, Fast DDS Discovery Server, `chrony`(NTP), PyTorch / `RT-DETRv2-S` + `ByteTrack` + `SegFormer-B0` *(성능 미달 시 차선책: `YOLOv11`)* + `OpenCV` *(전처리·Fallback)*, FastAPI, Uvicorn, WebSocket, SQLite (`STRICT` · `WAL` · FK 활성), React/TypeScript 관제 UI |
 
 ---
 
@@ -149,6 +149,7 @@
 2. **모델·파이프라인 및 임계치 설계**
    * **공통 입력**: `/oakd/rgb/image_raw/compressed` (640×480, 10~15fps), 선택적 깊이 보정(`/oakd/stereo/image_raw`, `/oakd/camera_info`).
    * **객체 탐지 및 추적**: `RT-DETRv2-S` + `ByteTrack`(객체 ID 유지) + TF2 좌표 변환 → 내부 트랙 토픽(`/robot1/vision/metric_tracks`, `/robot2/vision/metric_tracks`) 발행.
+   * **세그멘테이션 및 영상 처리**: 도로·차로/결함 영역 분할에 `SegFormer-B0`를 기본 적용하며, 실내 PoC 성능·지연 기준 미달 시 차선책으로 **`YOLOv11`**로 전환합니다. 영상 전처리·ROI 처리 및 경량 대체 파이프라인에는 `OpenCV`를 사용합니다.
    * **사고 판별 (`ASSESS`)**: 속도(`≤0.05 m/s`)·3초 정지·급감속 조건을 제외하고, 차로/갓길 ROI 내 **`(차량 간 접촉 의심 OR 비정상 배치·방향) AND 차로 차단`** 상태가 연속 프레임 유지될 때 정상 정체(정렬·비접촉, 오탐 0건)를 걸러낸 뒤 `≤2.0s` 내 `WS incident_detected` 발행.
    * **후방 접근 판별 (`WARN`, PC 2)**: 접근 차량 재현율 `≥90%`·정밀도 `≥85%` 기준으로 `TTC ≤ 3.0s` 또는 `TTE ≤ 5.5s` 감지 시 `WS evade_signal` 즉시 송출.
    * **인원 확인 (`WARN` 1차 / `EVAC` 재확인, PC 1)**: R1 전방 배치 완료(`WARN`) 즉시 1차 인원수(`0~5명`, 정확도 `≥90%`)·대피 경로 안전 여부(`evac_path_safe`)를 판정해 `WS person_count`를 보고하고, `WS evade_command` 수신 시 `≤1.5s` 내 잔여 인원을 재확인해 갱신.
@@ -201,7 +202,7 @@
         ▼
 [2. 엣지 인지 및 주행 제어 (PC 1 / PC 2)]
   • AMR: AMCL(/amcl_pose) + Nav2 9노드(/navigate_to_pose → /cmd_vel) + Fail-Safe 감시
-  • Vision: RT-DETRv2-S + ByteTrack → 사고 판별 / 후방 TTC·TTE / 인원 확인 / 스냅샷 캡처 / 10fps MJPEG
+  • Vision: RT-DETRv2-S + ByteTrack + SegFormer-B0(차선책 YOLOv11) + OpenCV → 사고 판별 / 도로·결함 / 후방 TTC·TTE / 인원 확인 / 스냅샷 캡처 / 10fps MJPEG
         │  (WebSocket /ws/robot/{id} · REST /api/events/snapshot · HTTP /stream/{id})
         ▼
 [3. 중앙 오케스트레이션 및 선중계 (PC 3 FastAPI)]
