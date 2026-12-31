@@ -19,8 +19,8 @@
 
 | 기기 | 네트워크 / ROS 2 설정 | 담당 역할 |
 | :--- | :--- | :--- |
-| **AMR 1 (`R1`)** | `ROS_DOMAIN_ID=3` / Fast DDS **Client** (`PC1:11811`) | 전방 감독 · 인원 확인 · 대피 안내 / 센서 발행(`compressed` 640×480, 10~15fps), Create3 구동·Dock *(내부 Discovery Server Off)* |
-| **AMR 2 (`R2`)** | `ROS_DOMAIN_ID=4` / Fast DDS **Client** (`PC2:11812`) | 후방 `2.00±0.10m` 경계 · 경고 / 센서 발행(`compressed` 640×480, 10~15fps), Create3 구동·경고·Dock *(내부 Discovery Server Off)* |
+| **AMR 1 (`R1` · `robot3`)** | `192.168.107.103` · `ROS_DOMAIN_ID=3` / Fast DDS **Client** (`PC1:11811`) | 전방 감독 · 인원 확인 · 대피 안내 / 센서 발행(`compressed` 640×480, 10~15fps), Create3 구동·Dock *(내부 Discovery Server Off)* |
+| **AMR 2 (`R2` · `robot11`)** | `192.168.107.111` · `ROS_DOMAIN_ID=4` / Fast DDS **Client** (`PC2:11812`) | 후방 `2.00±0.10m` 경계 · 경고 / 센서 발행(`compressed` 640×480, 10~15fps), Create3 구동·경고·Dock *(내부 Discovery Server Off)* |
 | **PC 1** (`i7 + RTX 4070`) | `ROS_DOMAIN_ID=3` / Discovery **Server** (`:11811`) + 중앙 서버 **Client** | R1 AMCL·Nav2, R1 GPU Vision(사고·인원 + 2단계 ViT 택1), 스냅샷 캡처, R1 MJPEG 송출, PC 3 브릿지 |
 | **PC 2** (서브 PC) | `ROS_DOMAIN_ID=4` / Discovery **Server** (`:11812`) + 중앙 서버 **Client** | R2 AMCL·Nav2, R2 경량 Vision(후속 접근 차량 TTC/TTE 추적), 스냅샷 캡처, R2 MJPEG(토글 시), PC 3 브릿지 |
 | **PC 3** (중앙통제·관제) | **ROS 2 미연결** / FastAPI·WebSocket **Server** | **중앙통제 오케스트레이터(2대 협업 상태 머신)**, 관제 모니터링 웹 UI(1대 선택 10fps 영상·수동 승인), 사건/스냅샷 DB, 모의 119 API 서버 |

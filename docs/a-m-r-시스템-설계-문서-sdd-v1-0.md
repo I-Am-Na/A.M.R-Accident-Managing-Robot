@@ -55,7 +55,7 @@
 #### ③ 하드웨어 및 소프트웨어 스택
 | 구분 | 대상 | 사양 및 소프트웨어 스택 |
 | :--- | :--- | :--- |
-| **로봇 하드웨어** | AMR 1 (`R1`), AMR 2 (`R2`) | TurtleBot4 Standard × 2 (Raspberry Pi 4B, iRobot Create3, RPLiDAR, OAK-D Pro/Lite, 자동 충전독 × 2) |
+| **로봇 하드웨어** | AMR 1 (`R1` · `robot3` · `192.168.107.103`), AMR 2 (`R2` · `robot11` · `192.168.107.111`) | TurtleBot4 Standard × 2 (Raspberry Pi 4B, iRobot Create3, RPLiDAR, OAK-D Pro/Lite, 자동 충전독 × 2) |
 | **연산 서버 (PC 3대)** | PC 1 / PC 2 / PC 3 | • **PC 1**: Intel i7 + NVIDIA RTX 4070 (`ROS_DOMAIN_ID=3`, Discovery Server `:11811`) — R1 Nav2 + GPU Vision<br>• **PC 2**: 서브 PC (`ROS_DOMAIN_ID=4`, Discovery Server `:11812`) — R2 Nav2 + 경량 Vision<br>• **PC 3**: 중앙 관제 PC (**ROS 2 미연결**) — FastAPI/WebSocket(`:8000`) + 관제 Web UI + SQLite DB + 모의 119 |
 | **소프트웨어 스택** | ROS 2 / AI / Web / DB | ROS 2 Jazzy, Nav2 (9개 노드), SLAM Toolbox, AMCL, Fast DDS Discovery Server, `chrony`(NTP), PyTorch / RT-DETRv2-S + ByteTrack + OpenCV Fallback, FastAPI, Uvicorn, WebSocket, SQLite (`STRICT` · `WAL` · FK 활성), React/TypeScript 관제 UI |
 
@@ -79,7 +79,7 @@
 
 ### 2.3 하드웨어 5분할 배치 요약
 ```text
-[ AMR 1 (R1) ] ──(ROS 2 DDS · DOMAIN 3)── [ PC 1 (R1 전담 · GPU) ] ──(WS/REST/MJPEG)── [ PC 3 (중앙통제·관제·DB) ] ──(WS/REST/MJPEG)── [ PC 2 (R2 전담 · 경량) ] ──(ROS 2 DDS · DOMAIN 4)── [ AMR 2 (R2) ]
+[ AMR 1 (R1 · robot3 · 192.168.107.103) ] ──(ROS 2 DDS · DOMAIN 3)── [ PC 1 (R1 전담 · GPU) ] ──(WS/REST/MJPEG)── [ PC 3 (중앙통제·관제·DB) ] ──(WS/REST/MJPEG)── [ PC 2 (R2 전담 · 경량) ] ──(ROS 2 DDS · DOMAIN 4)── [ AMR 2 (R2 · robot11 · 192.168.107.111) ]
 ```
 * **시간 동기화**: 5개 호스트(AMR 1, AMR 2, PC 1, PC 2, PC 3) 전체에 NTP(`chrony`)를 적용하여 `>0.5s` 통신 타임아웃 판정과 `events` / `event_history` 타임스탬프 정합성을 보장합니다.
 * **공통 지도 동기화**: PC 1에서 생성·검수 승인한 `map.pgm + map.yaml` 및 의미 지도(YAML/JSON)를 동일한 `map_version`으로 PC 1·PC 2에 배포하고, PC 3 관제 지도 오버레이에 동일 버전을 반영합니다.

@@ -748,8 +748,8 @@ def build():
     # ==========================================================================
     # ZONE 4-A / 4-B: TurtleBot4 실제 주요 노드 4개 (핵심: create3 + turtlebot4_bringup)
     # ==========================================================================
-    build_tb4_zone(d, "z_amr1", "4-A. AMR 1 (TurtleBot4 · DOMAIN 3 · 주요 4노드)", "tb1", 3980, 96, 1490, is_r1=True)
-    build_tb4_zone(d, "z_amr2", "4-B. AMR 2 (TurtleBot4 · DOMAIN 4 · 주요 4노드)", "tb2", 3980, 1620, 1240, is_r1=False)
+    build_tb4_zone(d, "z_amr1", "4-A. AMR 1 (R1 · robot3 · 192.168.107.103 · DOMAIN 3)", "tb1", 3980, 96, 1490, is_r1=True)
+    build_tb4_zone(d, "z_amr2", "4-B. AMR 2 (R2 · robot11 · 192.168.107.111 · DOMAIN 4)", "tb2", 3980, 1620, 1240, is_r1=False)
 
     # ==========================================================================
     # CROSS-ZONE EDGES — Explicit [통신 방식] + 채널 + 데이터 구조 (0 node crossings!)

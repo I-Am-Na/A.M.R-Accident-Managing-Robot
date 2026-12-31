@@ -30,8 +30,8 @@
 - **고정 FSM 상태명 (대문자 그대로 사용)**:
   `PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN | DOCK | SAFE_HOLD`
 - **고정 도메인 격리**:
-  - `R1` (PC 1 ↔ AMR 1): `ROS_DOMAIN_ID=3`
-  - `R2` (PC 2 ↔ AMR 2): `ROS_DOMAIN_ID=4`
+  - `R1` (PC 1 ↔ AMR 1 · `robot3` · `192.168.107.103`): `ROS_DOMAIN_ID=3`
+  - `R2` (PC 2 ↔ AMR 2 · `robot11` · `192.168.107.111`): `ROS_DOMAIN_ID=4`
   - `PC 3` (중앙 서버 · 관제 UI · DB): **ROS 2 미연결** (WebSocket/REST/MJPEG만 사용)
 - 계약된 이름·페이로드 키·지연 임계치(`telemetry ≤ 0.2s`, `evade 선중계 ≤ 0.5s`, `SAFE_HOLD 정지 ≤ 1.0s`)를 임의로 변경하지 않습니다.
 

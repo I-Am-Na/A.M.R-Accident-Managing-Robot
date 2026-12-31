@@ -1083,7 +1083,7 @@
         <mxCell id="efs2_3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="fs2_stp" target="fs2_ack" parent="g_fs2">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="z_amr1" value="4-A. AMR 1 (TurtleBot4 · DOMAIN 3 · 주요 4노드)" style="swimlane;whiteSpace=wrap;html=1;startSize=40;fillColor=#1F2937;strokeColor=#111827;strokeWidth=2.2;fontStyle=1;fontSize=14;fontColor=#FFFFFF;rounded=1;arcSize=3;" vertex="1" parent="1">
+        <mxCell id="z_amr1" value="4-A. AMR 1 (R1 · robot3 · 192.168.107.103 · DOMAIN 3)" style="swimlane;whiteSpace=wrap;html=1;startSize=40;fillColor=#1F2937;strokeColor=#111827;strokeWidth=2.2;fontStyle=1;fontSize=14;fontColor=#FFFFFF;rounded=1;arcSize=3;" vertex="1" parent="1">
           <mxGeometry x="3980" y="96" width="400" height="1490" as="geometry" />
         </mxCell>
         <mxCell id="tb1_oak" value="oakd_camera (depthai_ros_driver)" style="swimlane;whiteSpace=wrap;html=1;startSize=26;fillColor=#E5E7EB;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_amr1">
@@ -1122,7 +1122,7 @@
         <mxCell id="tb1_bu_tf" value="robot_state_publisher (URDF TF 트리)&lt;br&gt;&lt;small&gt;Pub: /tf · /tf_static (base_link → lidar · camera)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb1_bu">
           <mxGeometry x="12" y="128" width="336" height="64" as="geometry" />
         </mxCell>
-        <mxCell id="z_amr2" value="4-B. AMR 2 (TurtleBot4 · DOMAIN 4 · 주요 4노드)" style="swimlane;whiteSpace=wrap;html=1;startSize=40;fillColor=#1F2937;strokeColor=#111827;strokeWidth=2.2;fontStyle=1;fontSize=14;fontColor=#FFFFFF;rounded=1;arcSize=3;" vertex="1" parent="1">
+        <mxCell id="z_amr2" value="4-B. AMR 2 (R2 · robot11 · 192.168.107.111 · DOMAIN 4)" style="swimlane;whiteSpace=wrap;html=1;startSize=40;fillColor=#1F2937;strokeColor=#111827;strokeWidth=2.2;fontStyle=1;fontSize=14;fontColor=#FFFFFF;rounded=1;arcSize=3;" vertex="1" parent="1">
           <mxGeometry x="3980" y="1620" width="400" height="1240" as="geometry" />
         </mxCell>
         <mxCell id="tb2_oak" value="oakd_camera (depthai_ros_driver)" style="swimlane;whiteSpace=wrap;html=1;startSize=26;fillColor=#E5E7EB;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_amr2">
