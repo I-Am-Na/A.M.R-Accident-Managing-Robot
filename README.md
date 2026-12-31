@@ -187,9 +187,13 @@ flowchart LR
 
 ---
 
-## 8. 프로젝트 일정 및 문서 현황
+## 8. 프로젝트 일정 · 협업 및 문서 현황
 
 * **1단계 실내 PoC 기간**: `2026-12-28 (월) ~ 2027-01-05 (화)` (9일)
+* **협업 · 저장소 링크**:
+  * **일정표 (Google Sheets)**: [A.M.R 프로젝트 일정표 보기](https://docs.google.com/spreadsheets/d/1UKA3zCWgzIM-50pbyURrydlRqofKBz5MvYTXOWyThiU/edit?gid=1454770517#gid=1454770517)
+  * **태스크 보드 (Superthread)**: [Superthread 보드 바로가기](https://app.superthread.com/workspace-kq-9cvy1/space-4/boards)
+  * **GitHub 저장소**: [I-Am-Na/A.M.R-Accident-Managing-Robot](https://github.com/I-Am-Na/A.M.R-Accident-Managing-Robot.git) · [GitHub 협업 규칙](docs/github-workflow-rules.md)
 * **기준 문서**:
   * [A.M.R 비즈니스 요구사항 정의서 (BRD V2.5)](docs/a-m-r-비즈니스-요구사항-정의서-brd-v2-5.md)
   * [A.M.R 시스템 요구사항 정의서 (SRD V2.5)](docs/a-m-r-시스템-요구사항-정의서-srd-v2-5.md)
