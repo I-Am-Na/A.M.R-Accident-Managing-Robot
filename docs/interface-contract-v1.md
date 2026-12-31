@@ -60,7 +60,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 | PC → AMR | `/dock` *(Action)* | `irobot_create_msgs/action/Dock` | 이벤트 (완료율 `≥ 90%`) | AMR 브릿지 → Create3 |
 | PC → AMR | `/undock` *(Action)* | `irobot_create_msgs/action/Undock` | 이벤트 (`PRECHECK`) | AMR 브릿지 → Create3 |
 | PC → AMR | `/cmd_vel` | `geometry_msgs/msg/Twist` | 즉시 (`≤ 1.0s`) | Fail-Safe → Create3 (`0.0` 정지) |
-| PC → AMR | `/cmd_audio`<br>`/hmi/display/message`, `/hmi/led` | `irobot_create_msgs/msg/AudioNoteVector`<br>TurtleBot4 HMI 메시지 | 이벤트 (`≤ 3.0s` 간격) | 경고/안내 노드 → `create3` 스피커 / `turtlebot4_bringup`(`turtlebot4_node`) 화면·LED |
+| PC → AMR | `/cmd_audio`<br>*(1단계 제외·선택: `/hmi/display/message`, `/hmi/led`)* | `irobot_create_msgs/msg/AudioNoteVector` | 이벤트 (`≤ 3.0s` 간격) | 경고/안내 노드 → `create3` 부저 (`WARN` R1 유도 알림음·R2 주의 비프 / `EVAC` 긴급 사이렌 패턴; 부저 장애 시 PC 3 관제 UI 알림 대체) |
 
 ---
 
@@ -100,7 +100,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
   "event_type": "ACCIDENT",
   "map_position": { "x": 5.10, "y": 1.20, "yaw": 0.0 },
   "confidence": 0.93,
-  "decision_reason": "abnormal_stop_gt_3s_lane_blocked"
+  "decision_reason": "vehicle_contact_and_lane_blocked"
 }
 ```
 
@@ -132,7 +132,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 }
 ```
 
-* **`person_count` (R1 인원 확인 결과 — PC 1 → PC 3, 회피 신호 후 `≤ 1.5s`)**
+* **`person_count` (R1 인원 확인 결과 — PC 1 → PC 3, `WARN` 배치 완료 즉시 1차 보고 및 `evade_command` 수신 후 `≤ 1.5s` 재확인 갱신)**
 ```json
 {
   "type": "person_count",
@@ -172,7 +172,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 }
 ```
 
-* **`evade_command` (PC 3 → PC 1 즉시 중계 `≤ 0.5s`, 로깅보다 우선 포워딩)**
+* **`evade_command` (PC 3 → PC 1 즉시 중계 `≤ 0.5s`, 로깅보다 우선 포워딩 — 긴급 사이렌 격상·잔여 인원 재확인·자체 회피 트리거)**
 ```json
 {
   "type": "evade_command",

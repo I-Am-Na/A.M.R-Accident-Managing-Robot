@@ -197,9 +197,25 @@ class DummyRobotTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.expect(link, "safe_hold"))["reason"], "OPERATOR_MANUAL_STOP")
                 await link.send(json.dumps(telemetry(robot, "SAFE_HOLD")))
                 await self.expect(ui, "robot_state_update")
-            self.request("/api/operator/recover", body)
+            self.assertTrue(self.request("/api/events/" + initial_event)["safe_hold_active"])
+            gaps = self.request("/api/downtime")
+            self.assertEqual({gap["robot_id"] for gap in gaps}, {"R1", "R2"})
+            self.assertTrue(all(gap["end_time"] is None for gap in gaps))
+            pending_recover = asyncio.create_task(asyncio.to_thread(self.request, "/api/operator/recover", body))
             for link in (r1, r2):
                 self.assertEqual((await self.expect(link, "recover_safe_hold"))["next_state"], "PRECHECK")
+            await r1.send(json.dumps(telemetry("R1", "PRECHECK")))
+            await self.expect(ui, "robot_state_update")
+            self.assertFalse(pending_recover.done())
+            self.assertTrue(self.request("/api/events/" + initial_event)["safe_hold_active"])
+            self.assertTrue(all(gap["end_time"] is None for gap in self.request("/api/downtime")))
+            await r2.send(json.dumps(telemetry("R2", "PRECHECK")))
+            await self.expect(ui, "robot_state_update")
+            result = await pending_recover
+            self.assertEqual(result["sent_to"], ["R1", "R2"])
+            self.assertIn("PRECHECK 확인", result["message"])
+            self.assertFalse(self.request("/api/events/" + initial_event)["safe_hold_active"])
+            self.assertTrue(all(gap["end_time"] is not None for gap in self.request("/api/downtime")))
 
     async def test_reject_invalid_connections(self):
         """인증 없는 구독·로봇 연결과 경로 ID 위조를 거절합니다."""

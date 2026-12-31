@@ -88,7 +88,7 @@
         <mxCell id="ui_sec_tl" value="사건 타임라인 · 감시 공백 이력 (GET /api/events/{id} · GET /api/downtime)" style="swimlane;whiteSpace=wrap;html=1;startSize=24;fillColor=#F3F4F6;strokeColor=#6B7280;strokeWidth=1.2;fontStyle=1;fontSize=11;fontColor=#111827;rounded=0;" vertex="1" parent="ui_browser">
           <mxGeometry x="16" y="534" width="668" height="210" as="geometry" />
         </mxCell>
-        <mxCell id="ui_tl_rows" value="• 사고 감지(R1) → R1 전방 · R2 후방 배치 → R2 후방 경고 시작&lt;br&gt;• 증빙 사진 열기 (event_snapshots.jpeg 조회)&lt;br&gt;• 대피 확인 → 인계 기록 → 종료 승인 (operator_id · approval_time 기록)&lt;br&gt;• 로봇 복귀·도킹 완료 및 감시 공백(downtime_logs) 이력 조회" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9CA3AF;align=left;spacingLeft=12;fontSize=10.5;fontColor=#111827;" vertex="1" parent="ui_sec_tl">
+        <mxCell id="ui_tl_rows" value="• 사고 감지(R1) → R1 전방 · R2 후방 배치 → R1 인원확인·부저 대피유도 / R2 후방 부저 경고&lt;br&gt;• 위험 접근 시(≤0.5s) 긴급 사이렌 격상 · R1 잔여 인원 재확인·자체 회피&lt;br&gt;• 증빙 사진 열기 (event_snapshots.jpeg 조회)&lt;br&gt;• 대피 확인 → 인계 기록 → 종료 승인 (operator_id · approval_time) · 공백 이력 조회" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9CA3AF;align=left;spacingLeft=12;fontSize=10.5;fontColor=#111827;" vertex="1" parent="ui_sec_tl">
           <mxGeometry x="14" y="34" width="640" height="160" as="geometry" />
         </mxCell>
         <mxCell id="ui_hub" value="UI 버튼 → 통신 요청(REST/WS) &amp;amp; DB 조회 결과 수신" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_ui">
@@ -183,7 +183,7 @@
         <mxCell id="p3_inc" value="사고 확정 · event_id 발급&lt;br&gt;&lt;small&gt;R1 전방 / R2 후방(2m) 목표 생성&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="z_pc3">
           <mxGeometry x="482" y="132" width="340" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="p3_rel" value="회피 신호 최우선 선중계 (≤0.5s)&lt;br&gt;&lt;small&gt;DB 대기 없이 R2→R1 즉시 포워딩&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="z_pc3">
+        <mxCell id="p3_rel" value="회피 신호 최우선 선중계 (≤0.5s)&lt;br&gt;&lt;small&gt;DB 대기 없이 R2→R1 긴급 사이렌·회피 중계&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="z_pc3">
           <mxGeometry x="482" y="208" width="340" height="58" as="geometry" />
         </mxCell>
         <mxCell id="p3_d_st" value="점검 통과&lt;br&gt;(대기 중)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.5;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="z_pc3">
@@ -334,11 +334,11 @@
         <mxCell id="edb_2" value="1:0..1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="db_hist" target="db_snap" parent="g_db">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edb_3" value="선택FK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="db_dn" target="db_ev" parent="g_db">
+        <mxCell id="edb_3" value="선택FK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0.22;entryY=1;" edge="1" source="db_dn" target="db_ev" parent="g_db">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="153" y="280" />
-              <mxPoint x="380" y="280" />
+              <mxPoint x="379" y="280" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -354,86 +354,86 @@
         <mxCell id="ep3_st_n" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_d_st" target="p3_st_no" parent="z_pc3">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="85" y="374" />
-              <mxPoint x="549" y="374" />
+              <mxPoint x="85" y="368" />
+              <mxPoint x="549" y="368" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="ep3_1" value="사고신호" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_ws" target="p3_inc" parent="z_pc3">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ep3_2" value="INSERT events·history" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_inc" target="g_db" parent="z_pc3">
+        <mxCell id="ep3_2" value="INSERT events·history" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.40;entryX=0.59;entryY=0;" edge="1" source="p3_inc" target="g_db" parent="z_pc3">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="852" y="161" />
+              <mxPoint x="852" y="155" />
               <mxPoint x="852" y="1712" />
-              <mxPoint x="560" y="1712" />
+              <mxPoint x="562" y="1712" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ep3_3" value="비동기 UPDATE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_rel" target="g_db" parent="z_pc3">
+        <mxCell id="ep3_3" value="비동기 UPDATE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.50;entryX=0.65;entryY=0;" edge="1" source="p3_rel" target="g_db" parent="z_pc3">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="870" y="237" />
               <mxPoint x="870" y="1722" />
-              <mxPoint x="620" y="1722" />
+              <mxPoint x="617" y="1722" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="ep3_4" value="예" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_evac" target="op_evac_ok" parent="g_op">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ep3_5" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_evac" target="op_rej" parent="g_op">
+        <mxCell id="ep3_5" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0;entryY=0.16;" edge="1" source="op_d_evac" target="op_rej" parent="g_op">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="115" y="122" />
               <mxPoint x="10" y="122" />
-              <mxPoint x="10" y="562" />
+              <mxPoint x="10" y="556" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="ep3_6" value="예" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_hand" target="op_hand_ok" parent="g_op">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ep3_7" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_hand" target="op_rej" parent="g_op">
+        <mxCell id="ep3_7" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0;entryY=0.38;" edge="1" source="op_d_hand" target="op_rej" parent="g_op">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="115" y="244" />
               <mxPoint x="20" y="244" />
-              <mxPoint x="20" y="576" />
+              <mxPoint x="20" y="570" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="ep3_8" value="예" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_cls" target="op_cls_ok" parent="g_op">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ep3_9" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_cls" target="op_rej" parent="g_op">
+        <mxCell id="ep3_9" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0;entryY=0.60;" edge="1" source="op_d_cls" target="op_rej" parent="g_op">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="115" y="372" />
               <mxPoint x="30" y="372" />
-              <mxPoint x="30" y="590" />
+              <mxPoint x="30" y="583" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="ep3_10" value="예" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_ack" target="op_done" parent="g_op">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ep3_11" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_d_ack" target="op_rej" parent="g_op">
+        <mxCell id="ep3_11" value="아니오" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0;entryY=0.84;" edge="1" source="op_d_ack" target="op_rej" parent="g_op">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="115" y="502" />
-              <mxPoint x="40" y="502" />
-              <mxPoint x="40" y="604" />
+              <mxPoint x="115" y="512" />
+              <mxPoint x="40" y="512" />
+              <mxPoint x="40" y="598" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ep3_12" value="승인 UPDATE/INSERT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="g_op" target="g_db" parent="z_pc3">
+        <mxCell id="ep3_12" value="승인 UPDATE/INSERT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.42;entryX=0.72;entryY=0;" edge="1" source="g_op" target="g_db" parent="z_pc3">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="888" y="708" />
+              <mxPoint x="888" y="657" />
               <mxPoint x="888" y="1732" />
-              <mxPoint x="680" y="1732" />
+              <mxPoint x="681" y="1732" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -473,20 +473,20 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ep3_22" value="INSERT downtime" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_hack_ok" target="g_db" parent="z_pc3">
+        <mxCell id="ep3_22" value="INSERT downtime" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0.48;entryY=0;" edge="1" source="p3_hack_ok" target="g_db" parent="z_pc3">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="196" y="1620" />
               <mxPoint x="834" y="1620" />
               <mxPoint x="834" y="1702" />
-              <mxPoint x="460" y="1702" />
+              <mxPoint x="462" y="1702" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="ep3_db_auth" value="SELECT operators" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="g_db" target="g_auth" parent="z_pc3">
+        <mxCell id="ep3_db_auth" value="SELECT operators" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.16;" edge="1" source="g_db" target="g_auth" parent="z_pc3">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="8" y="1900" />
+              <mxPoint x="8" y="1903" />
               <mxPoint x="8" y="160" />
             </Array>
           </mxGeometry>
@@ -575,10 +575,10 @@
         <mxCell id="v1_ok_y" value="정상 정체 확정&lt;br&gt;순찰·감시 유지" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#6B7280;strokeWidth=1.2;dashed=1;fontSize=10;fontColor=#374151;" vertex="1" parent="g_v1">
           <mxGeometry x="580" y="128" width="152" height="46" as="geometry" />
         </mxCell>
-        <mxCell id="v1_jud" value="사고 판정 (V09)&lt;br&gt;&lt;small&gt;정차·차단 분석&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v1">
+        <mxCell id="v1_jud" value="사고 판정 (V09)&lt;br&gt;&lt;small&gt;접촉·방향이상 + 차로차단&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v1">
           <mxGeometry x="580" y="40" width="152" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="v1_det" value="객체 탐지·추적 (RT-DETR+ByteTrack)&lt;br&gt;&lt;small&gt;/robot1/vision/metric_tracks&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v1">
+        <mxCell id="v1_det" value="객체 탐지·ID유지 (RT-DETRv2-S+ByteTrack)&lt;br&gt;&lt;small&gt;/robot1/vision/metric_tracks&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v1">
           <mxGeometry x="792" y="38" width="290" height="54" as="geometry" />
         </mxCell>
         <mxCell id="v1_roi" value="승인 의미지도 (road_observation)&lt;br&gt;&lt;small&gt;/robot1/vision/road_observation&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v1">
@@ -587,14 +587,14 @@
         <mxCell id="v1_s2" value="[2단계 점선] 평시 택1: 포트홀·차선(이현상) / 인원추적(김혜윤) / 이상주행 ViT(송세진) — 비상 시 즉시 중단" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#FAFAFA;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#374151;rounded=1;arcSize=4;" vertex="1" parent="g_v1">
           <mxGeometry x="16" y="192" width="1066" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="ev1_1" value="tracks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="v1_det" target="v1_jud" parent="g_v1">
+        <mxCell id="ev1_1" value="tracks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.35;" edge="1" source="v1_det" target="v1_jud" parent="g_v1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ev1_1b" value="ROI" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="v1_roi" target="v1_jud" parent="g_v1">
+        <mxCell id="ev1_1b" value="ROI" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.75;" edge="1" source="v1_roi" target="v1_jud" parent="g_v1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="760" y="144" />
-              <mxPoint x="760" y="78" />
+              <mxPoint x="760" y="79" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -625,7 +625,7 @@
         <mxCell id="d1_arr" value="전방 위치&lt;br&gt;도착했나?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.5;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_dep1">
           <mxGeometry x="206" y="44" width="114" height="72" as="geometry" />
         </mxCell>
-        <mxCell id="d1_ack" value="배치 완료 보고&lt;br&gt;&lt;small&gt;WS mission_ack&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_dep1">
+        <mxCell id="d1_ack" value="배치 완료 보고 (WARN)&lt;br&gt;&lt;small&gt;WS mission_ack → 즉시 유도&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_dep1">
           <mxGeometry x="356" y="52" width="198" height="56" as="geometry" />
         </mxCell>
         <mxCell id="d1_re" value="길 막힘 시 다른 경로 재시도 (20초 초과 시 실패 보고 · SAFE_HOLD)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_dep1">
@@ -640,19 +640,19 @@
         <mxCell id="ed1_3" value="아니오(막힘)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="d1_arr" target="d1_re" parent="g_dep1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="g_ev1" value="③ R1 인원 확인 · 대피 안내 · 자체 회피 (V10·V11)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_pc1">
+        <mxCell id="g_ev1" value="③ R1 인원 확인 · 부저 대피 유도(WARN) · 긴급 사이렌/회피(EVAC)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_pc1">
           <mxGeometry x="20" y="718" width="572" height="230" as="geometry" />
         </mxCell>
-        <mxCell id="e1_rx" value="회피 명령 수신&lt;br&gt;&lt;small&gt;현장 인원수 확인&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
+        <mxCell id="e1_rx" value="배치(WARN) /&lt;br&gt;회피(EVAC) 진입" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
           <mxGeometry x="16" y="52" width="130" height="56" as="geometry" />
         </mxCell>
         <mxCell id="e1_d" value="인원·경로&lt;br&gt;안전한가?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.5;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
           <mxGeometry x="168" y="44" width="108" height="72" as="geometry" />
         </mxCell>
-        <mxCell id="e1_go" value="대피 음성·화면 안내&lt;br&gt;&amp;amp; 로봇 자체 회피" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
+        <mxCell id="e1_go" value="WARN: 부저 유도알림음&lt;br&gt;EVAC: 사이렌·자체회피" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
           <mxGeometry x="298" y="52" width="136" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="e1_tx" value="인원·사진 보고&lt;br&gt;&lt;small&gt;WS+REST&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
+        <mxCell id="e1_tx" value="인원·사진 보고&lt;br&gt;&lt;small&gt;1차+재확인&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
           <mxGeometry x="456" y="52" width="100" height="56" as="geometry" />
         </mxCell>
         <mxCell id="e1_blk" value="인식 불명 / 경로 위험 시 → 위험 방향 안내 차단 · 안전 정지 후 재확인" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_ev1">
@@ -717,11 +717,11 @@
         <mxCell id="e_n1_pl" value="경로요청" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n1_bt" target="n1_pl" parent="nav_n1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_n1_bh" value="복구요청" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n1_bt" target="n1_bh" parent="nav_n1">
+        <mxCell id="e_n1_bh" value="복구요청" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0.35;entryY=1;" edge="1" source="n1_bt" target="n1_bh" parent="nav_n1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="86" y="218" />
-              <mxPoint x="419" y="218" />
+              <mxPoint x="398" y="218" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -731,21 +731,30 @@
         <mxCell id="e_n1_cv" value="/cmd_vel_nav" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n1_ct" target="n1_vs" parent="nav_n1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_n1_bv" value="/cmd_vel_nav" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n1_bh" target="n1_vs" parent="nav_n1">
+        <mxCell id="e_n1_bv" value="/cmd_vel_nav" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0.65;exitY=1;" edge="1" source="n1_bh" target="n1_vs" parent="nav_n1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="419" y="352" />
+              <mxPoint x="440" y="352" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="e_n1_sm" value="/cmd_vel_smoothed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n1_vs" target="n1_cm" parent="nav_n1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_d1_n1" value="/navigate_to_pose" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="d1_ack" target="n1_bt" parent="z_pc1">
+        <mxCell id="e_d1_n1" value="/navigate_to_pose" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;" edge="1" source="d1_ack" target="n1_bt" parent="z_pc1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="604" y="548" />
-              <mxPoint x="604" y="635" />
+              <mxPoint x="606" y="540" />
+              <mxPoint x="606" y="635" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_d1_ev1" value="즉시 인원·유도" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.75;entryX=0.5;entryY=0;" edge="1" source="d1_ack" target="e1_rx" parent="z_pc1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="596" y="562" />
+              <mxPoint x="596" y="704" />
+              <mxPoint x="101" y="704" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -797,7 +806,7 @@
         <mxCell id="fs1_can" value="Nav2 Goal 취소&lt;br&gt;&amp;amp; 신규 이동 차단" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs1">
           <mxGeometry x="220" y="50" width="186" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="fs1_stp" value="Pub /cmd_vel = 0.0&lt;br&gt;+ /hmi 대체 경고" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs1">
+        <mxCell id="fs1_stp" value="Pub /cmd_vel = 0.0&lt;br&gt;+ PC 3 UI 긴급 알림" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs1">
           <mxGeometry x="458" y="50" width="200" height="56" as="geometry" />
         </mxCell>
         <mxCell id="fs1_ack" value="정지 완료 보고 (WS)&lt;br&gt;&lt;small&gt;담당자 복구 대기&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs1">
@@ -899,7 +908,7 @@
         <mxCell id="g_v2" value="② R2 후방 경고 유지 &amp;amp; 접근 위험 추적 (RT-DETR · ByteTrack · TTC/TTE)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#F3F4F6;strokeColor=#374151;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#111827;rounded=1;arcSize=4;" vertex="1" parent="z_pc2">
           <mxGeometry x="20" y="462" width="572" height="232" as="geometry" />
         </mxCell>
-        <mxCell id="v2_ev" value="회피 신호 전송&lt;br&gt;&lt;small&gt;WS+REST 최우선&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">
+        <mxCell id="v2_ev" value="회피 신호·사이렌&lt;br&gt;&lt;small&gt;WS 최우선(≤0.5s)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">
           <mxGeometry x="16" y="52" width="122" height="56" as="geometry" />
         </mxCell>
         <mxCell id="v2_d" value="비정상 접근&lt;br&gt;위험한가?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.5;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">
@@ -908,7 +917,7 @@
         <mxCell id="v2_trk" value="접근 차량 추적&lt;br&gt;&lt;small&gt;TTC≤3s·TTE≤5.5s&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">
           <mxGeometry x="296" y="52" width="130" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="v2_wrn" value="후방 경고 유지&lt;br&gt;&lt;small&gt;/cmd_audio·HMI&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">
+        <mxCell id="v2_wrn" value="후방 부저 경고&lt;br&gt;&lt;small&gt;WARN비프/EVAC사이렌&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">
           <mxGeometry x="448" y="52" width="110" height="56" as="geometry" />
         </mxCell>
         <mxCell id="v2_ok" value="정상 감속 시 → 후방 경고·감시 유지  |  인식 불명 시 → 경고 유지·안전 정지" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_v2">
@@ -973,11 +982,11 @@
         <mxCell id="e_n2_pl" value="경로요청" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n2_bt" target="n2_pl" parent="nav_n2">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_n2_bh" value="복구요청" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n2_bt" target="n2_bh" parent="nav_n2">
+        <mxCell id="e_n2_bh" value="복구요청" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0.35;entryY=1;" edge="1" source="n2_bt" target="n2_bh" parent="nav_n2">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="86" y="218" />
-              <mxPoint x="419" y="218" />
+              <mxPoint x="398" y="218" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -987,10 +996,10 @@
         <mxCell id="e_n2_cv" value="/cmd_vel_nav" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n2_ct" target="n2_vs" parent="nav_n2">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_n2_bv" value="/cmd_vel_nav" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="n2_bh" target="n2_vs" parent="nav_n2">
+        <mxCell id="e_n2_bv" value="/cmd_vel_nav" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0.65;exitY=1;" edge="1" source="n2_bh" target="n2_vs" parent="nav_n2">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="419" y="352" />
+              <mxPoint x="440" y="352" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -1053,7 +1062,7 @@
         <mxCell id="fs2_can" value="Nav2 Goal 취소&lt;br&gt;&amp;amp; 신규 이동 차단" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs2">
           <mxGeometry x="220" y="50" width="186" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="fs2_stp" value="Pub /cmd_vel = 0.0&lt;br&gt;+ /hmi 대체 경고" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs2">
+        <mxCell id="fs2_stp" value="Pub /cmd_vel = 0.0&lt;br&gt;+ PC 3 UI 긴급 알림" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs2">
           <mxGeometry x="458" y="50" width="200" height="56" as="geometry" />
         </mxCell>
         <mxCell id="fs2_ack" value="정지 완료 보고 (WS)&lt;br&gt;&lt;small&gt;담당자 복구 대기&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="g_fs2">
@@ -1101,13 +1110,13 @@
         <mxCell id="tb1_c3_dck" value="자동 도킹 액션 (Action Server)&lt;br&gt;&lt;small&gt;/dock (Dock) · /undock (Undock)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb1_c3">
           <mxGeometry x="12" y="176" width="336" height="48" as="geometry" />
         </mxCell>
-        <mxCell id="tb1_c3_aud" value="음향 출력 (Sub)&lt;br&gt;&lt;small&gt;/cmd_audio (irobot_create_msgs/AudioNoteVector)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb1_c3">
+        <mxCell id="tb1_c3_aud" value="부저 음향 출력 (Sub)&lt;br&gt;&lt;small&gt;/cmd_audio (WARN 유도·비프 / EVAC 사이렌)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb1_c3">
           <mxGeometry x="12" y="234" width="336" height="44" as="geometry" />
         </mxCell>
         <mxCell id="tb1_bu" value="★ turtlebot4_bringup 노드 (핵심 ② · RPi4 브링업)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#111827;strokeColor=#111827;strokeWidth=2;fontStyle=1;fontSize=11.5;fontColor=#FFFFFF;rounded=1;arcSize=4;" vertex="1" parent="z_amr1">
           <mxGeometry x="20" y="1000" width="360" height="210" as="geometry" />
         </mxCell>
-        <mxCell id="tb1_bu_hmi" value="turtlebot4_node (HMI 화면 · LED · 버튼)&lt;br&gt;&lt;small&gt;Sub: /hmi/display/message · /hmi/led&lt;br&gt;현장 대피 안내 / 후방 경고 / 대체 시각 경고&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb1_bu">
+        <mxCell id="tb1_bu_hmi" value="turtlebot4_node (HMI · 1단계 OLED/LED 제외)&lt;br&gt;&lt;small&gt;선택: /hmi/display/message · /hmi/led&lt;br&gt;현장 경고는 create3 부저 + PC 3 UI 대체&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#6B7280;strokeWidth=1.2;dashed=1;fontSize=10;fontColor=#374151;" vertex="1" parent="tb1_bu">
           <mxGeometry x="12" y="40" width="336" height="74" as="geometry" />
         </mxCell>
         <mxCell id="tb1_bu_tf" value="robot_state_publisher (URDF TF 트리)&lt;br&gt;&lt;small&gt;Pub: /tf · /tf_static (base_link → lidar · camera)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb1_bu">
@@ -1140,13 +1149,13 @@
         <mxCell id="tb2_c3_dck" value="자동 도킹 액션 (Action Server)&lt;br&gt;&lt;small&gt;/dock (Dock) · /undock (Undock)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb2_c3">
           <mxGeometry x="12" y="176" width="336" height="48" as="geometry" />
         </mxCell>
-        <mxCell id="tb2_c3_aud" value="음향 출력 (Sub)&lt;br&gt;&lt;small&gt;/cmd_audio (irobot_create_msgs/AudioNoteVector)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb2_c3">
+        <mxCell id="tb2_c3_aud" value="부저 음향 출력 (Sub)&lt;br&gt;&lt;small&gt;/cmd_audio (WARN 유도·비프 / EVAC 사이렌)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb2_c3">
           <mxGeometry x="12" y="234" width="336" height="44" as="geometry" />
         </mxCell>
         <mxCell id="tb2_bu" value="★ turtlebot4_bringup 노드 (핵심 ② · RPi4 브링업)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#111827;strokeColor=#111827;strokeWidth=2;fontStyle=1;fontSize=11.5;fontColor=#FFFFFF;rounded=1;arcSize=4;" vertex="1" parent="z_amr2">
           <mxGeometry x="20" y="930" width="360" height="210" as="geometry" />
         </mxCell>
-        <mxCell id="tb2_bu_hmi" value="turtlebot4_node (HMI 화면 · LED · 버튼)&lt;br&gt;&lt;small&gt;Sub: /hmi/display/message · /hmi/led&lt;br&gt;현장 대피 안내 / 후방 경고 / 대체 시각 경고&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F9FAFB;strokeColor=#111827;strokeWidth=1.6;fontStyle=1;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb2_bu">
+        <mxCell id="tb2_bu_hmi" value="turtlebot4_node (HMI · 1단계 OLED/LED 제외)&lt;br&gt;&lt;small&gt;선택: /hmi/display/message · /hmi/led&lt;br&gt;현장 경고는 create3 부저 + PC 3 UI 대체&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#6B7280;strokeWidth=1.2;dashed=1;fontSize=10;fontColor=#374151;" vertex="1" parent="tb2_bu">
           <mxGeometry x="12" y="40" width="336" height="74" as="geometry" />
         </mxCell>
         <mxCell id="tb2_bu_tf" value="robot_state_publisher (URDF TF 트리)&lt;br&gt;&lt;small&gt;Pub: /tf · /tf_static (base_link → lidar · camera)&lt;/small&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F2937;strokeWidth=1.4;fontSize=10.5;fontColor=#111827;" vertex="1" parent="tb2_bu">
@@ -1204,16 +1213,17 @@
         <mxCell id="x_p3_ui_ok" value="[REST 200 JSON] 처리 결과" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_done" target="p_tl_ok" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1552" y="984" />
-              <mxPoint x="974" y="984" />
+              <mxPoint x="1552" y="982" />
+              <mxPoint x="974" y="982" />
               <mxPoint x="974" y="1358" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_ui_err" value="[REST 401/403/409] 거절·미확인" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_rej" target="p_tl_err" parent="1">
+        <mxCell id="x_p3_ui_err" value="[REST 401/403/409] 거절·미확인" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0.15;exitY=1;" edge="1" source="op_rej" target="p_tl_err" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1002" y="1063" />
+              <mxPoint x="1270" y="1108" />
+              <mxPoint x="1002" y="1108" />
               <mxPoint x="1002" y="1432" />
             </Array>
           </mxGeometry>
@@ -1242,88 +1252,88 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_db_ui_rd" value="[REST JSON] GET /api/events · /downtime&lt;br&gt;(VIEW · history · downtime 조회)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="g_db" target="p_db_rd" parent="1">
+        <mxCell id="x_db_ui_rd" value="[REST JSON] GET /api/events · /downtime&lt;br&gt;(VIEW · history · downtime 조회)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.42;" edge="1" source="g_db" target="p_db_rd" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1086" y="2260" />
+              <mxPoint x="1086" y="2257" />
               <mxPoint x="1086" y="1721" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_st1" value="[WS JSON] start_patrol (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_st_tx" target="r1_d_st" parent="1">
+        <mxCell id="x_p3_st1" value="[WS JSON] start_patrol (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=0;" edge="1" source="p3_st_tx" target="r1_d_st" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1409" y="468" />
-              <mxPoint x="2104" y="468" />
+              <mxPoint x="1378" y="374" />
+              <mxPoint x="2104" y="374" />
               <mxPoint x="2104" y="146" />
               <mxPoint x="2883" y="146" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_st2" value="[WS JSON] start_patrol (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_st_tx" target="r2_d_st" parent="1">
+        <mxCell id="x_p3_st2" value="[WS JSON] start_patrol (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0.70;exitY=0;" edge="1" source="p3_st_tx" target="r2_d_st" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1450" y="478" />
-              <mxPoint x="2128" y="478" />
+              <mxPoint x="1451" y="384" />
+              <mxPoint x="2128" y="384" />
               <mxPoint x="2128" y="1670" />
               <mxPoint x="2883" y="1670" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_tel1" value="[WS JSON] telemetry (R1 0.2s)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="r1_pat" target="p3_ws" parent="1">
+        <mxCell id="x_tel1" value="[WS JSON] telemetry (R1 0.2s)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.30;" edge="1" source="r1_pat" target="p3_ws" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="3458" y="136" />
               <mxPoint x="2152" y="136" />
-              <mxPoint x="2152" y="170" />
+              <mxPoint x="2152" y="167" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_tel2" value="[WS JSON] telemetry (R2 0.2s)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="r2_pat" target="p3_ws" parent="1">
+        <mxCell id="x_tel2" value="[WS JSON] telemetry (R2 0.2s)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.70;" edge="1" source="r2_pat" target="p3_ws" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="3458" y="1658" />
               <mxPoint x="2176" y="1658" />
-              <mxPoint x="2176" y="184" />
+              <mxPoint x="2176" y="189" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_v1_inc" value="[WS+REST multipart] incident + JPEG" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="v1_tx" target="p3_inc" parent="1">
+        <mxCell id="x_v1_inc" value="[WS+REST multipart] incident + JPEG" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.20;" edge="1" source="v1_tx" target="p3_inc" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="2200" y="374" />
-              <mxPoint x="2200" y="244" />
+              <mxPoint x="2200" y="240" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_dp1" value="[WS JSON] dispatch_emergency (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_inc" target="d1_go" parent="1">
+        <mxCell id="x_p3_dp1" value="[WS JSON] dispatch_emergency (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.62;" edge="1" source="p3_inc" target="d1_go" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="2224" y="260" />
+              <mxPoint x="2224" y="264" />
               <mxPoint x="2224" y="644" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_dp2" value="[WS JSON] dispatch_emergency (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_inc" target="d2_go" parent="1">
+        <mxCell id="x_p3_dp2" value="[WS JSON] dispatch_emergency (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.84;" edge="1" source="p3_inc" target="d2_go" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="2248" y="274" />
+              <mxPoint x="2248" y="277" />
               <mxPoint x="2248" y="1914" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_v2_ev" value="[WS JSON] evade_signal (R2 ≤0.5s)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="v2_ev" target="p3_rel" parent="1">
+        <mxCell id="x_v2_ev" value="[WS JSON] evade_signal (R2 ≤0.5s)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=1;entryY=0.22;" edge="1" source="v2_ev" target="p3_rel" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="2272" y="2162" />
-              <mxPoint x="2272" y="326" />
+              <mxPoint x="2272" y="317" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_ev" value="[WS JSON] evade_command (→R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_rel" target="e1_rx" parent="1">
+        <mxCell id="x_p3_ev" value="[WS JSON] evade_command (→R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.78;" edge="1" source="p3_rel" target="e1_rx" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="2296" y="344" />
+              <mxPoint x="2296" y="349" />
               <mxPoint x="2296" y="894" />
             </Array>
           </mxGeometry>
@@ -1338,55 +1348,55 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_rt1" value="[WS JSON] return_dock (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_cls_ok" target="rt1_cmd" parent="1">
+        <mxCell id="x_p3_rt1" value="[WS JSON] return_dock (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.30;" edge="1" source="op_cls_ok" target="rt1_cmd" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="2344" y="800" />
+              <mxPoint x="2344" y="796" />
               <mxPoint x="2344" y="1153" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_rt2" value="[WS JSON] return_dock (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="op_cls_ok" target="rt2_cmd" parent="1">
+        <mxCell id="x_p3_rt2" value="[WS JSON] return_dock (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.72;" edge="1" source="op_cls_ok" target="rt2_cmd" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="2368" y="816" />
+              <mxPoint x="2368" y="817" />
               <mxPoint x="2368" y="2419" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_rt_ack1" value="[WS JSON] mission_ack (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="rt1_ack" target="op_d_ack" parent="1">
+        <mxCell id="x_rt_ack1" value="[WS JSON] mission_ack (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0.35;entryY=0;" edge="1" source="rt1_ack" target="op_d_ack" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="3212" y="1300" />
               <mxPoint x="2392" y="1300" />
-              <mxPoint x="2392" y="876" />
-              <mxPoint x="1259" y="876" />
+              <mxPoint x="2392" y="872" />
+              <mxPoint x="1238" y="872" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_rt_ack2" value="[WS JSON] mission_ack (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="rt2_ack" target="op_d_ack" parent="1">
+        <mxCell id="x_rt_ack2" value="[WS JSON] mission_ack (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1F2937;strokeWidth=1.5;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;entryX=0.68;entryY=0;" edge="1" source="rt2_ack" target="op_d_ack" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="3212" y="2560" />
               <mxPoint x="2416" y="2560" />
-              <mxPoint x="2416" y="888" />
-              <mxPoint x="1259" y="888" />
+              <mxPoint x="2416" y="886" />
+              <mxPoint x="1284" y="886" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_hd1" value="[WS JSON] safe_hold (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_hold_tx" target="fs1_d" parent="1">
+        <mxCell id="x_p3_hd1" value="[WS JSON] safe_hold (R1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=1;" edge="1" source="p3_hold_tx" target="fs1_d" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1481" y="1554" />
-              <mxPoint x="2440" y="1554" />
+              <mxPoint x="1450" y="1552" />
+              <mxPoint x="2440" y="1552" />
               <mxPoint x="2440" y="1390" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_p3_hd2" value="[WS JSON] safe_hold (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="p3_hold_tx" target="fs2_d" parent="1">
+        <mxCell id="x_p3_hd2" value="[WS JSON] safe_hold (R2)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;exitX=0.68;exitY=1;" edge="1" source="p3_hold_tx" target="fs2_d" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1481" y="1568" />
+              <mxPoint x="1519" y="1568" />
               <mxPoint x="2464" y="1568" />
               <mxPoint x="2464" y="2654" />
             </Array>
@@ -1427,11 +1437,11 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_r1_aud" value="[ROS2 Topic] /cmd_vel=0 · /cmd_audio · /hmi/*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="fs1_ack" target="tb1_bu_hmi" parent="1">
+        <mxCell id="x_r1_aud" value="[ROS2 Topic] /cmd_vel=0 · /cmd_audio&lt;br&gt;(WARN 유도 / EVAC 사이렌)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="fs1_ack" target="tb1_c3_aud" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="3910" y="1390" />
-              <mxPoint x="3910" y="1173" />
+              <mxPoint x="3910" y="1012" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -1476,11 +1486,11 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="x_r2_aud" value="[ROS2 Topic] /cmd_vel=0 · /cmd_audio · /hmi/*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="fs2_ack" target="tb2_bu_hmi" parent="1">
+        <mxCell id="x_r2_aud" value="[ROS2 Topic] /cmd_vel=0 · /cmd_audio&lt;br&gt;(WARN 비프 / EVAC 사이렌)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6B7280;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontSize=10;fontColor=#111827;labelBackgroundColor=#FFFFFF;" edge="1" source="fs2_ack" target="tb2_c3_aud" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="3944" y="2654" />
-              <mxPoint x="3944" y="2627" />
+              <mxPoint x="3944" y="2476" />
             </Array>
           </mxGeometry>
         </mxCell>

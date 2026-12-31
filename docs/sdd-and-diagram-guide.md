@@ -59,11 +59,11 @@
 | 단계 (FSM State) | 담당 파트 | 필수 분기 조건 (◇) | `Yes` 분기 동작 | `No` 분기 동작 |
 | :--- | :---: | :--- | :--- | :--- |
 | **01. `PRECHECK`** | AMR | `battery ≥ 기준?` / `관제 [순찰 시작]?` / `localization_ok?` | `IDLE` 대기 → 관제 `start_patrol` 수신 시 `/undock` · 초기 정렬(≤0.15m) → `PATROL` | 출동 보류(충전 유지) 또는 `SAFE_HOLD` (관제 알림) |
-| **02. `PATROL / IDLE`** | AMR · Vision | `비정상 정차(≤0.05m/s, 3s) 또는 차로 차단?` | `ASSESS` 진입 | 순찰/IDLE 감시 지속 *(2단계 택1 병행)* |
-| **03. `ASSESS`** | Vision · PC 3 | `정상 정체인가?` | 오탐 차단 → `PATROL / IDLE` 복귀 | **사고 확정(≤2.0s)** → `EMERGENCY` (`event_id` 발급, 2단계 평시 추론 중단) |
+| **02. `PATROL / IDLE`** | AMR · Vision | `차량 간 접촉 의심·비정상 배치/방향 또는 차로 차단?` | `ASSESS` 진입 | 순찰/IDLE 감시 지속 *(2단계 택1 병행)* |
+| **03. `ASSESS`** | Vision · PC 3 | `정상 정체(정렬·비접촉)인가?` | 오탐 차단 → `PATROL / IDLE` 복귀 | `(접촉 의심 OR 배치·방향 이상) AND 차로 차단` 연속 프레임 확정(≤2.0s) → `EMERGENCY` (`event_id` 발급, 2단계 평시 추론 중단) |
 | **04. `EMERGENCY`** | PC 3 · AMR | `R1 전방 / R2 후방(2.00±0.10m) 배치 완료?` | `WARN` 진입 *(2단계: 모의 119 선호출)* | Nav2 재계획 (≤20s 초과/막힘 시 `SAFE_HOLD`) |
-| **05. `WARN`** | Vision(PC2) · PC 3 | `접근 차량 TTC ≤ 3.0s 또는 TTE ≤ 5.5s?` | **R2→PC3→R1 `evade_signal` 선중계(≤0.5s)** → `EVAC` | R2 후방 경고만 유지 (불필요 대피 차단) |
-| **06. `EVAC`** | Vision(PC1) · AMR | `인원 확인 성공(≤1.5s) & evac_path_safe?` | 조건부 안전지대 대피 안내 + R1 자체 안전 회피 | `UNKNOWN` 보고 · 위험 방향 안내 차단 · 안전 정지 |
+| **05. `WARN`** | Vision(PC1·2) · AMR · PC 3 | `배치 즉시 R1 인원확인·부저 대피유도 수행 중, 접근 차량 TTC ≤ 3.0s 또는 TTE ≤ 5.5s?` | **R2→PC3→R1 `evade_signal` 선중계(≤0.5s)** → `EVAC` | R2 후방 부저 주의 비프음 & R1 부저 유도 알림음 기반 기본 대피 유도 유지 |
+| **06. `EVAC`** | Vision(PC1) · AMR | `긴급 사이렌 격상 후 잔여 인원 재확인(≤1.5s) & evac_path_safe?` | **긴급 사이렌 패턴(`/cmd_audio`)** + 긴급 대피 경보 + R1 자체 안전 회피 | `UNKNOWN` 보고 · 위험 방향 안내 차단 · 안전 정지 |
 | **07. `HANDOVER`** | 모니터링(PC 3) | `관제 담당자 수동 대피 확인 & 종료 승인?` | `WS return_dock` 발행(≤5.0s) → `RETURN/DOCK` | 후방 경고 유지(≤3s 간격), 자동 철수 금지 |
 | **08. `RETURN / DOCK`** | AMR | `복귀 경로 안전 & /dock 성공?` | `PATROL / IDLE` 전환 *(2단계 ≤5.0s 재개)* | 재시도 또는 관제 개입 요청 |
 | **전 구간 예외** | 전 파트 | `통신 >0.5s / UNKNOWN / 저전압 / 수동 정지?` | **`SAFE_HOLD`** (`/cmd_vel=0.0` ≤1.0s, 대체 경고, `downtime_logs`) | 현재 상태 유지 |
@@ -89,12 +89,12 @@ AMR 파트는 **"Nav2가 알아서 간다"**가 아니라, **실제 사용하는
 | **`velocity_smoother`** | `/cmd_vel_nav` | `/cmd_vel_smoothed` (`Twist`) | 급가감속 완화 |
 | **`collision_monitor`** | `/scan`, `/cmd_vel_smoothed` | 최종 `/cmd_vel` (`Twist`) | 충돌 위험 감지 시 자동 감속·정지 후 `create3`로 출력 |
 
-* **TurtleBot4 온보드 주요 4노드**: **`create3`**(핵심 ①: `/cmd_vel`, `/odom`, `/battery_state`, `/dock_status`, `/dock`·`/undock`, `/cmd_audio`), **`turtlebot4_bringup`**(핵심 ②: `turtlebot4_node` `/hmi/display/message`·`/hmi/led` + `robot_state_publisher` TF), **`rplidar_node`**(`/scan`), **`oakd_camera`**(`/oakd/rgb/image_raw/compressed`)
+* **TurtleBot4 온보드 주요 4노드**: **`create3`**(핵심 ①: `/cmd_vel`, `/odom`, `/battery_state`, `/dock_status`, `/dock`·`/undock`, `/cmd_audio` 부저), **`turtlebot4_bringup`**(핵심 ②: `robot_state_publisher` TF; `turtlebot4_node` `/hmi/*` OLED/LED는 1단계 제외·선택), **`rplidar_node`**(`/scan`), **`oakd_camera`**(`/oakd/rgb/image_raw/compressed`)
 
 #### ② AMR 파트가 다이어그램에 그려야 할 커스텀 노드 예시 (`.py`)
 * `amr_bridge_node.py`: `/amcl_pose`, `/battery_state`, `/dock_status` 구독 → PC 3 `WS telemetry(0.2s)` 송신 / PC 3 명령(`dispatch_emergency`, `evade_command`, `return_dock`, `safe_hold`) 수신
 * `patrol_and_deploy_node.py`: 의미 지도(YAML/JSON) 로드 → 순찰 waypoint 반복 실행 → 비상 시 기존 Goal Cancel 후 R1 전방 / R2 후방(`2.00±0.10m`) `/navigate_to_pose` 호출
-* `failsafe_monitor_node.py`: Heartbeat `>0.5s`, AMCL 공분산 초과(`UNKNOWN`), 저전압 감지 시 즉시 Nav2 Cancel + `/cmd_vel = 0.0` 발행(≤1.0s) + 경고 LED/OLED/음향 제어
+* `failsafe_monitor_node.py`: Heartbeat `>0.5s`, AMCL 공분산 초과(`UNKNOWN`), 저전압 감지 시 즉시 Nav2 Cancel + `/cmd_vel = 0.0` 발행(≤1.0s) + Create3 부저(`/cmd_audio`) 및 PC 3 관제 UI 긴급 알림 연동 *(로봇 OLED/LED 1단계 제외)*
 
 ---
 
@@ -103,7 +103,7 @@ AMR 파트는 **"Nav2가 알아서 간다"**가 아니라, **실제 사용하는
 * **PC 1 (R1 GPU · `DOMAIN 3`)**과 **PC 2 (R2 경량 · `DOMAIN 4`)**를 명확히 분리해 작성합니다.
 * **필수 표기 항목**:
   * 입력 토픽: `/oakd/rgb/image_raw/compressed` (640×480, 10~15fps) — 필요 시 `/oakd/stereo/image_raw` 사용 여부 명시
-  * 노드 예시: `accident_detector_node.py` (정차 ≤0.05m/s·3s, 정체 구분), `rear_approach_tracker_node.py` (PC 2, TTC ≤3.0s / TTE ≤5.5s), `person_counter_node.py` (PC 1, 0~5명/`UNKNOWN`, ≤1.5s), `stage2_perception_node.py` (2단계 택1, 점선)
+  * 노드 예시: `accident_detector_node.py` (`RT-DETRv2-S` + `ByteTrack` ID 유지 기반 `(접촉 의심 OR 배치·방향 이상) AND 차로 차단` 연속 프레임 판정, 정체 구분), `rear_approach_tracker_node.py` (PC 2, TTC ≤3.0s / TTE ≤5.5s), `person_counter_node.py` (PC 1, 0~5명/`UNKNOWN`, `WARN` 1차 보고 + `EVAC` ≤1.5s 재확인), `stage2_perception_node.py` (2단계 택1, 점선)
   * **필수 분기(◇)**: `AI 추론 지연 ≤ 0.5s & 조명 정상?` (No → OpenCV Fallback 또는 `UNKNOWN`), `EMERGENCY 수신?` (Yes → 2단계 추론 즉시 중단 ≤2.0s)
   * 출력 경계: `WS incident_detected`, `WS evade_signal`, `WS person_count`, `REST POST /api/events/snapshot`
 

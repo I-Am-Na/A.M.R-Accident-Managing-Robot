@@ -2,7 +2,7 @@
 ===============================================================================
 [파일 역할]    관제 인증·조회·수동 조작 REST를 제공합니다.
 [소속 파트]    web/backend
-[핵심 로직]    운영자 세션 검사 → 사건 조회 또는 이력 기록
+[핵심 로직]    운영자 세션 검사 → 시간순 사건 조회 또는 조작·관제 감시 공백 기록
 [입출력 계약]
   - Input: 로그인, 사건 ID, 조작 페이로드
   - Output: 사건·스냅샷·공백·조작 응답
@@ -10,6 +10,7 @@
 ===============================================================================
 """
 
+import asyncio
 import hmac
 import json
 import logging
@@ -56,10 +57,14 @@ def login(data: Login, request: Request, response: Response):
         if not hmac.compare_digest(password_hash(data.password, salt), expected) or not row:
             raise HTTPException(401, "계정 또는 비밀번호가 맞지 않습니다.")
         token = f"{int(time.time()) + SESSION_SECONDS}.{secrets.token_urlsafe(32)}"
-        db.execute(
-            "UPDATE operators SET session_token = ?, last_login_at = ? WHERE operator_id = ?",
-            (digest(token), now(), row["operator_id"]),
+        # 비밀번호 확인 뒤 재설정이 끝났다면 기존 해시로 세션을 발급하지 않습니다.
+        updated = db.execute(
+            """UPDATE operators SET session_token = ?, last_login_at = ?
+               WHERE operator_id = ? AND password_hash = ?""",
+            (digest(token), now(), row["operator_id"], row["password_hash"]),
         )
+        if updated.rowcount != 1:
+            raise HTTPException(401, "계정 또는 비밀번호가 맞지 않습니다.")
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
                         samesite="strict", secure=request.url.scheme == "https")
     log.info("operator_login operator_id=%s", row["operator_id"])
@@ -91,7 +96,7 @@ def logout(request: Request, response: Response):
 def events(user=Depends(operator)):
     """대표 증빙을 포함한 사건 목록을 최신 발생 순서로 반환합니다."""
     with connect() as db:
-        rows = db.execute("SELECT * FROM events_with_evidence ORDER BY timestamp DESC, event_id DESC").fetchall()
+        rows = db.execute("SELECT * FROM events_with_evidence ORDER BY julianday(timestamp) DESC, event_id DESC").fetchall()
     return [dict(row) for row in rows]
 
 
@@ -108,10 +113,11 @@ def event_detail(event_id: str, user=Depends(operator)):
     """사건 요약과 시간순 이력, 전체 스냅샷 메타데이터를 반환합니다."""
     with connect() as db:
         event = lookup_event(db, event_id)
+        held = safe_hold_active(db, event_id)
         rows = db.execute(
             """SELECT h.*, s.evidence_ref FROM event_history h
                LEFT JOIN event_snapshots s ON s.history_id = h.history_id
-               WHERE h.event_id = ? ORDER BY h.timestamp, h.history_id""",
+               WHERE h.event_id = ? ORDER BY julianday(h.timestamp), h.history_id""",
             (event_id,),
         ).fetchall()
         snapshots = db.execute(
@@ -121,7 +127,7 @@ def event_detail(event_id: str, user=Depends(operator)):
             (event_id,),
         ).fetchall()
     history = [{**dict(row), "payload": json.loads(row["payload_json"])} for row in rows]
-    return {**event, "history": history, "snapshots": [dict(row) for row in snapshots]}
+    return {**event, "safe_hold_active": held, "history": history, "snapshots": [dict(row) for row in snapshots]}
 
 
 class SnapshotMetadata(BaseModel):
@@ -201,7 +207,7 @@ def jpeg_response(row):
 def downtime(user=Depends(operator)):
     """감시 공백 기록을 시작 시각의 역순으로 조회합니다."""
     with connect() as db:
-        return [dict(row) for row in db.execute("SELECT * FROM downtime_logs ORDER BY start_time DESC, log_id DESC")]
+        return [dict(row) for row in db.execute("SELECT * FROM downtime_logs ORDER BY julianday(start_time) DESC, log_id DESC")]
 
 
 @router.post("/api/demo/events", status_code=201)
@@ -220,19 +226,66 @@ ACTIONS = {
 }
 
 
-def record_action(action: str, data: Action, user):
+def safe_hold_active(db, event_id: str) -> bool:
+    """마지막 정지·복구 조작을 기록 순서로 읽어 현재 관제 정지 상태를 반환합니다."""
+    row = db.execute(
+        """SELECT json_extract(payload_json, '$.action') AS action
+           FROM event_history WHERE event_id = ? AND entry_type = 'OPERATOR_ACTION'
+             AND json_extract(payload_json, '$.action') IN ('safe-hold', 'recover')
+           ORDER BY history_id DESC LIMIT 1""",
+        (event_id,),
+    ).fetchone()
+    return row is not None and row["action"] == "safe-hold"
+
+
+def record_hold_downtime(db, action: str, event_id: str, timestamp: str):
+    """관제 수동 정지로 중단된 두 로봇 채널의 공백 시작·종료 시각을 기록합니다."""
+    if action == "safe-hold":
+        db.executemany(
+            """INSERT INTO downtime_logs (robot_id, event_id, reason, start_time)
+               VALUES (?, ?, 'SAFE_HOLD', ?)
+               ON CONFLICT (robot_id, reason) WHERE end_time IS NULL DO NOTHING""",
+            [(robot, event_id, timestamp) for robot in ("R1", "R2")],
+        )
+    elif action == "recover":
+        # 다른 사건의 정지가 유지되거나 관제 이력이 없는 공백은 닫지 않습니다.
+        db.execute(
+            """UPDATE downtime_logs SET end_time = MAX(start_time, ?)
+               WHERE reason = 'SAFE_HOLD' AND end_time IS NULL
+                 AND EXISTS (
+                     SELECT 1 FROM event_history h WHERE h.event_id = downtime_logs.event_id
+                       AND h.timestamp = downtime_logs.start_time AND h.entry_type = 'OPERATOR_ACTION'
+                       AND json_extract(h.payload_json, '$.action') = 'safe-hold'
+                 )
+                 AND NOT EXISTS (
+                     SELECT 1 FROM (
+                         SELECT json_extract(payload_json, '$.action') AS action,
+                                ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY history_id DESC) AS rank
+                         FROM event_history WHERE entry_type = 'OPERATOR_ACTION'
+                           AND json_extract(payload_json, '$.action') IN ('safe-hold', 'recover')
+                     ) WHERE rank = 1 AND action = 'safe-hold'
+                 )""",
+            (timestamp,),
+        )
+
+
+def record_action(action: str, data: Action, user, *, dummy_recovered: bool = False):
     """운영자와 승인 순서를 확인한 뒤 현재 상태와 이력을 한 트랜잭션에 기록합니다."""
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         event = lookup_event(db, data.event_id)
-        held = db.execute(
-            """SELECT 1 FROM event_history WHERE event_id = ? AND entry_type = 'OPERATOR_ACTION'
-               AND json_extract(payload_json, '$.action') = 'safe-hold'""",
-            (data.event_id,),
-        ).fetchone()
-        if event["resolution"] != "OPEN" or held:
-            raise HTTPException(409, "종료 승인 또는 정지 요청이 이미 기록된 사건입니다.")
-        if action == "safe-hold":
+        held = safe_hold_active(db, data.event_id)
+        if event["resolution"] != "OPEN":
+            raise HTTPException(409, "종료 승인된 사건입니다.")
+        if action == "recover":
+            if not held:
+                raise HTTPException(409, "현재 관제 정지 상태가 아닙니다.")
+            # 현재 브랜치에는 로봇 브릿지가 없어 PC 3의 조작 제한만 복구합니다.
+            message = ("관제 정지 해제 기록 · 더미 R1·R2 PRECHECK 확인" if dummy_recovered
+                       else "관제 정지 해제 기록 · 로봇 미연결")
+        elif held:
+            raise HTTPException(409, "관제 정지 해제 후 조작할 수 있습니다.")
+        elif action == "safe-hold":
             message = "정지 요청 기록 · 로봇 미연결 / 정지 미확인"
         else:
             expected, next_status, message = ACTIONS[action]
@@ -244,8 +297,11 @@ def record_action(action: str, data: Action, user):
                 (next_status, user["operator_id"], now() if action == "close" else None,
                  "CLOSE_APPROVED" if action == "close" else "OPEN", data.event_id),
             )
+        timestamp = now()
         record(db, data.event_id, "OPERATOR_ACTION",
-               {"action": action, "note": data.note, "message": message}, operator=user["operator_id"])
+               {"action": action, "note": data.note, "message": message},
+               operator=user["operator_id"], occurred_at=timestamp)
+        record_hold_downtime(db, action, data.event_id, timestamp)
     return {"message": message}
 
 
@@ -280,13 +336,26 @@ async def action(action: str, data: Action, user=Depends(operator)):
     if user["operator_id"] != data.operator_id:
         raise HTTPException(403, "조작 권한을 확인하세요.")
     if ROBOT_TEST and action == "recover":
+        detail = await run_in_threadpool(event_detail, data.event_id, user)
+        if not detail["safe_hold_active"] or detail["resolution"] != "OPEN":
+            raise HTTPException(409, "현재 관제 정지 상태가 아닙니다.")
         if not all(robot in telemetry and telemetry[robot].state == "SAFE_HOLD" for robot in ROBOTS):
             raise HTTPException(409, "더미 로봇의 정지 상태를 확인하세요.")
         command = {"type": "recover_safe_hold", "next_state": "PRECHECK",
                    "operator_id": user["operator_id"], "timestamp": now()}
         sent = [robot for robot in ROBOTS if await send_robot(robot, command)]
-        return {"message": "더미 명령 전송 · 실행 결과 미확인", "sent_to": sent}
-    if action not in ACTIONS and action != "safe-hold":
+        if len(sent) != len(ROBOTS):
+            raise HTTPException(409, "두 더미 모두에 복구 명령이 전달되지 않았습니다.")
+        # 더미 두 대가 PRECHECK를 보고하기 전에는 관제 잠금과 공백을 유지합니다.
+        try:
+            async with asyncio.timeout(1):
+                while not all(robot in telemetry and telemetry[robot].state == "PRECHECK" for robot in ROBOTS):
+                    await asyncio.sleep(0.01)
+        except TimeoutError as error:
+            raise HTTPException(409, "더미 복구 결과를 확인하지 못했습니다.") from error
+        result = await run_in_threadpool(record_action, action, data, user, dummy_recovered=True)
+        return {**result, "sent_to": sent}
+    if action not in ACTIONS and action not in {"safe-hold", "recover"}:
         raise HTTPException(404, "지원하지 않는 조작입니다.")
     result = await run_in_threadpool(record_action, action, data, user)
     if ROBOT_TEST and action in {"close", "safe-hold"}:

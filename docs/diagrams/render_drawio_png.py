@@ -289,27 +289,31 @@ def render_drawio(in_path: Path, out_path: Path):
             for pt in arr.findall("mxPoint"):
                 wps.append((float(pt.attrib["x"]) + pox, float(pt.attrib["y"]) + poy))
 
-        def anchor(box, ref_pt):
+        def resolve_port(box, ref_pt, kx, ky):
+            if kx in st and ky in st:
+                px = box[0] + float(st[kx]) * (box[2] - box[0])
+                py = box[1] + float(st[ky]) * (box[3] - box[1])
+                side = "H" if st[kx] in ("0", "1") else "V"
+                return (px, py), side
             cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
             dx, dy = ref_pt[0] - cx, ref_pt[1] - cy
             if abs(dx) >= abs(dy):
-                return (box[2], cy) if dx >= 0 else (box[0], cy)
-            return (cx, box[3]) if dy >= 0 else (cx, box[1])
+                return ((box[2], cy) if dx >= 0 else (box[0], cy)), "H"
+            return ((cx, box[3]) if dy >= 0 else (cx, box[1])), "V"
 
         if wps:
-            p0 = anchor(sb, wps[0])
-            pn = anchor(tb, wps[-1])
+            p0, s0 = resolve_port(sb, wps[0], "exitX", "exitY")
+            pn, sn = resolve_port(tb, wps[-1], "entryX", "entryY")
             pts = [p0]
-            # Orthogonalize from p0 to wps[0]
             if abs(p0[0] - wps[0][0]) > 1 and abs(p0[1] - wps[0][1]) > 1:
-                pts.append((wps[0][0], p0[1]))
+                pts.append((wps[0][0], p0[1]) if s0 == "H" else (p0[0], wps[0][1]))
             pts.extend(wps)
             if abs(wps[-1][0] - pn[0]) > 1 and abs(wps[-1][1] - pn[1]) > 1:
-                pts.append((wps[-1][0], pn[1]))
+                pts.append((wps[-1][0], pn[1]) if sn == "H" else (pn[0], wps[-1][1]))
             pts.append(pn)
         else:
-            p0 = anchor(sb, (tcx, tcy))
-            pn = anchor(tb, (scx, scy))
+            p0, _ = resolve_port(sb, (tcx, tcy), "exitX", "exitY")
+            pn, _ = resolve_port(tb, (scx, scy), "entryX", "entryY")
             if abs(p0[1] - pn[1]) < 15:
                 mid_y = (p0[1] + pn[1]) / 2
                 pts = [(p0[0], mid_y), (pn[0], mid_y)]

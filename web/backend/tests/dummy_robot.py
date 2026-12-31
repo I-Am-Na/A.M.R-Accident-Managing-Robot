@@ -33,7 +33,7 @@ def telemetry(robot, state):
 def incident():
     """R1의 비정상 정차 사고 보고를 반환합니다."""
     return report("incident_detected", "R1", segment_id="POC-SEG-01", event_type="ACCIDENT",
-                  map_position=POSE, confidence=0.93, decision_reason="abnormal_stop_gt_3s_lane_blocked")
+                  map_position=POSE, confidence=0.93, decision_reason="vehicle_contact_and_lane_blocked")
 
 
 def ack(robot, event_id, mission, status="ARRIVED"):

@@ -2,7 +2,7 @@
 ===============================================================================
 [파일 역할]    SQLite 연결, 스키마 초기화와 사건 이력 저장을 담당합니다.
 [소속 파트]    web/backend
-[핵심 로직]    FK 활성화, 초기 계정 생성, 데모 사건·JPEG 저장
+[핵심 로직]    FK 적용·검증, 초기 계정 생성과 조작 이력 저장
 [입출력 계약]
   - Input: SQLite DDL, 초기 운영자 환경 변수
   - Output: 연결·이력 ID·데모 사건 ID
@@ -45,6 +45,41 @@ def record(db, event_id, kind, payload, *, robot=None, operator=None, occurred_a
     ).lastrowid
 
 
+def migrate_event_operator_fk(db):
+    """기존 사건 행과 종속 데이터를 보존하며 운영자 FK를 적용합니다."""
+    if any(row["from"] == "operator_id" and row["table"] == "operators"
+           for row in db.execute("PRAGMA foreign_key_list(events)")):
+        return
+    # SQLite는 기존 열의 FK를 직접 추가할 수 없어 하나의 트랜잭션에서 테이블을 교체합니다.
+    db.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if any(row["from"] == "operator_id" and row["table"] == "operators"
+                   for row in db.execute("PRAGMA foreign_key_list(events)")):
+                return
+            schema = db.execute("SELECT sql FROM sqlite_schema WHERE name = 'events'").fetchone()["sql"]
+            columns, separator, _ = schema.partition("(")[2].rpartition(") STRICT")
+            if not separator:
+                raise RuntimeError("기존 events 테이블의 스키마를 확인하세요.")
+            dependents = db.execute(
+                """SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND
+                   ((tbl_name = 'events' AND type IN ('index', 'trigger')) OR name = 'events_with_evidence')"""
+            ).fetchall()
+            db.execute("CREATE TABLE events_new (" + columns +
+                       ", FOREIGN KEY (operator_id) REFERENCES operators(operator_id)) STRICT")
+            db.execute("INSERT INTO events_new SELECT * FROM events")
+            db.execute("DROP VIEW IF EXISTS events_with_evidence")
+            db.execute("DROP TABLE events")
+            db.execute("ALTER TABLE events_new RENAME TO events")
+            for dependent in dependents:
+                db.execute(dependent["sql"])
+            if db.execute("PRAGMA foreign_key_check").fetchone():
+                raise RuntimeError("기존 DB에 유효하지 않은 외래키가 있습니다. 사건과 운영자 연결을 확인하세요.")
+    finally:
+        db.execute("PRAGMA foreign_keys = ON")
+
+
 def seed_demo(db):
     """호출자의 트랜잭션에 모의 사건·경고·JPEG를 추가하고 사건 ID를 반환합니다."""
     event_id = "AMR-DEMO-" + secrets.token_hex(4).upper()
@@ -78,6 +113,7 @@ def init_database():
     DATABASE.parent.mkdir(parents=True, exist_ok=True)
     with connect() as db:
         db.executescript(SCHEMA.read_text())
+        migrate_event_operator_fk(db)
         password = os.environ.get("AMR_OPERATOR_PASSWORD")
         if not db.execute("SELECT 1 FROM operators LIMIT 1").fetchone():
             if not password or not valid_operator_password(password, allow_demo_pin=DEMO):
