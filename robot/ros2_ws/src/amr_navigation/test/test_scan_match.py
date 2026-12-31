@@ -72,3 +72,12 @@ def test_refuses_when_not_sure(tmp_path):
         matcher.locate(0.6 * np.column_stack([np.cos(angle), np.sin(angle)]))
     with pytest.raises(ScanMatchError, match='뿐'):
         matcher.locate(np.zeros((10, 2)))
+
+
+def test_rotated_map_is_rejected(tmp_path):
+    """원점이 회전된 지도는 틀린 위치를 내지 말고 거부해야 한다."""
+    make_matcher(tmp_path, box=False)
+    path = tmp_path / 'room.yaml'
+    path.write_text(path.read_text().replace('- 0.0\n- 0.0\n- 0.0', '- 0.0\n- 0.0\n- 0.1'))
+    with pytest.raises(ScanMatchError, match='회전'):
+        ScanMatcher(path)

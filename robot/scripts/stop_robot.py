@@ -5,7 +5,7 @@
                (SAFE_HOLD를 대신하지 않는다. 정식 감시는 amr_failsafe의 책임)
 [소속 파트]    robot
 [핵심 로직]    1) 미리 연결 -> 2) Enter -> 3) Nav2·도킹 목표 전체 취소 + 속도 0 반복 발행
-               -> 4) /odom으로 실제 정지 확인 -> 5) Ctrl+C까지 정지 유지
+               -> 4) 정지 명령 뒤에 받은 /odom으로 실제 정지 확인 -> 5) Ctrl+C까지 정지 유지
 [입출력 계약]  - Input : 키보드 Enter, /<ns>/odom
                - Output: /<ns>/cmd_vel (0.0), /<ns>/navigate_to_pose, /<ns>/spin,
                          /<ns>/dock, /<ns>/undock 취소,
@@ -27,6 +27,12 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_srvs.srv import Trigger
 
+# 이 시간(초) 안에 받은 odom이 있어야 정지로 확인한다(계약서 >0.5s = 끊김 기준).
+ODOM_TIMEOUT = 0.5
+# 이미 확인한 정지는 odom이 이만큼(초) 끊겨야 거둬들인다. 무선은 0.5초 남짓 자주 끊겨, 같은
+# 기준을 쓰면 서 있는 동안 '끊김'과 '멈춤 확인'이 되풀이되어 진짜 경고가 묻힌다.
+ODOM_LOST = 1.0
+
 
 class StopRobot(Node):
     """Enter 입력 전에는 아무 명령도 보내지 않고, 입력 후에는 속도 0을 계속 보낸다."""
@@ -35,6 +41,7 @@ class StopRobot(Node):
         """namespace: 로봇 이름(예: robot11)."""
         super().__init__('stop_robot', namespace=namespace)
         self.speed = None
+        self.odom_time = 0.0
         self._cmd = self.create_publisher(TwistStamped, 'cmd_vel', 10)
         self._cancel = self.create_client(CancelGoal, 'navigate_to_pose/_action/cancel_goal')
         # 순찰은 모서리에서 Nav2의 spin을 직접 쓰므로 이동 취소만으로는 회전이 멈추지 않는다.
@@ -48,9 +55,10 @@ class StopRobot(Node):
         self.create_subscription(Odometry, 'odom', self._on_odom, qos_profile_sensor_data)
 
     def _on_odom(self, msg):
-        """실제 속도를 기록한다. 회전만 남아 있어도 정지로 보지 않는다."""
+        """실제 속도와 받은 시각을 기록한다. 회전만 남아 있어도 정지로 보지 않는다."""
         twist = msg.twist.twist
         self.speed = max(abs(twist.linear.x), abs(twist.angular.z))
+        self.odom_time = time.monotonic()
 
     def connected(self):
         """로봇이 속도 명령을 받을 준비가 됐고 odom도 들어오면 True."""
@@ -99,6 +107,8 @@ def main():
 
         start = time.monotonic()
         last_cancel = -1.0
+        # 정지를 확인하지 못한 상태가 시작된 시각(정지 명령 기준 초). 1초 경고에 쓴다.
+        unsure_since = 0.0
         stopped = False
         warned = False
         print('정지 명령 전송 중', flush=True)
@@ -110,16 +120,23 @@ def main():
                 node.cancel_goals()
                 last_cancel = elapsed
             rclpy.spin_once(node, timeout_sec=0.01)
-            if not stopped and elapsed > 0.1 and node.speed < 0.02:
+            # 통신이 끊기면 마지막 속도가 그대로 남는다. 정지 명령 뒤에 받은 최근 값만 믿는다.
+            age = time.monotonic() - node.odom_time
+            fresh = node.odom_time > start and age < ODOM_TIMEOUT
+            if not stopped and elapsed > 0.1 and fresh and node.speed < 0.02:
                 stopped = True
                 print(f'멈춤 확인 ({elapsed:.1f}초). 계속 정지 유지 중, 끝내려면 Ctrl+C', flush=True)
+            elif stopped and age > ODOM_LOST:
+                stopped = warned = False
+                unsure_since = elapsed
+                print('로봇의 속도 값이 끊겨 정지를 확인할 수 없습니다.', flush=True)
             elif stopped and node.speed > 0.05:
                 stopped = False
                 print('다시 움직입니다! 로봇을 들어 올리세요.', flush=True)
-            elif not stopped and not warned and elapsed > 1.0:
+            elif not stopped and not warned and elapsed - unsure_since > 1.0:
                 # 계약서의 정지 기준 1.0초를 넘기면 소프트웨어 정지를 믿지 않는다.
                 warned = True
-                print('1초 안에 멈추지 않았습니다! 로봇을 들어 올리세요.', flush=True)
+                print('1초 안에 정지를 확인하지 못했습니다! 로봇을 들어 올리세요.', flush=True)
     except KeyboardInterrupt:
         pass
     finally:
