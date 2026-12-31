@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+[파일 역할]    실제 로봇의 카메라 영상이 끊기지 않게 PC의 통신 수신 버퍼를 키운다.
+[소속 파트]    robot
+[핵심 로직]    기본 버퍼(약 200KB)는 69KB짜리 영상이 몰리면 넘쳐 대부분을 버린다.
+               4MB로 키우면 초당 2장이 9장으로 는다(실기 측정). PC 안의 통신은 공유 메모리 유지
+[입출력 계약]  - Input : 환경변수 FASTRTPS_DEFAULT_PROFILES_FILE (run_all.py real이 지정)
+               - Output: 없음 (토픽 이름·QoS·도메인은 바꾸지 않음)
+[의존성/참고]  Fast DDS, scripts/run_all.py. 4MB보다 키우려면 net.core.rmem_max도 올려야 한다.
+-->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>udp_large</transport_id>
+      <type>UDPv4</type>
+      <receiveBufferSize>4194304</receiveBufferSize>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>shm</transport_id>
+      <type>SHM</type>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="real_robot" is_default_profile="true">
+    <rtps>
+      <userTransports>
+        <transport_id>udp_large</transport_id>
+        <transport_id>shm</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

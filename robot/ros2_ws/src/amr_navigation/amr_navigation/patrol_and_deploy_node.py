@@ -1,0 +1,653 @@
+"""
+===============================================================================
+[파일 역할]    갓길 안의 목표만 Nav2로 보내고, 주행 중 갓길을 벗어나면 취소한다.
+               순찰 지점을 정해진 바퀴 수만큼 돌고 도킹한다.
+               (비상 배치·복귀는 아직 없음. send_shoulder_goal()을 재사용할 것)
+[소속 파트]    robot
+[핵심 로직]    1) 금지구역 지도 수신 -> 2) 현재 위치/목표가 갓길 안인지 검사
+               -> 3) navigate_to_pose 전송 -> 4) 이탈 시 목표 취소
+               순찰: 정해진 지점을 순서대로(반시계 방향) 도는 것이 최우선이다.
+               -> 5) 모서리에서 다음 방향으로 회전하고, 카메라 보정이 끝나면 전진.
+               선이 안 보여도 잠시 기다린 뒤 지점을 향해 계속 간다
+               -> 6) 통신이 끊기면 멈춰서 기다렸다가 같은 지점으로 이어서 간다
+               -> 7) 다 돌면 도크 앞으로 가서 도킹
+[입출력 계약]  - Input : /amcl_pose, /keepout_filter_mask, /clicked_point(RViz 시험용), /dock_status,
+                         /scan(끊김 확인용), line_aligned(line_tracker_node),
+                         ~/start_patrol, ~/stop_patrol(Trigger, WS 연결 전까지 쓰는 내부용)
+               - Output: /navigate_to_pose (Action), /dock (Action), spin(Nav2 내부 Action),
+                         line_tracker_node/save_image(Trigger, 내부용),
+                         clear_entirely_*_costmap(Nav2 내부 서비스)
+[의존성/참고]  shoulder_zone.py, line_tracker_node.py, config/nav2_r2.yaml, interface-contract-v1.md 2장
+===============================================================================
+"""
+
+from functools import partial
+import math
+import time
+
+from action_msgs.msg import GoalStatus
+from geometry_msgs.msg import PointStamped, PoseWithCovarianceStamped
+from irobot_create_msgs.action import Dock
+from irobot_create_msgs.msg import DockStatus
+from nav2_msgs.action import NavigateToPose, Spin
+from nav2_msgs.srv import ClearEntireCostmap
+from nav_msgs.msg import OccupancyGrid
+import numpy as np
+import rclpy
+from rclpy.action import ActionClient
+from rclpy.clock import Clock, ClockType
+from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile
+from rclpy.time import Time
+from sensor_msgs.msg import LaserScan
+from std_msgs.msg import Bool
+from std_srvs.srv import Trigger
+from tf2_ros import Buffer, TransformException, TransformListener
+
+from amr_navigation.shoulder_zone import load_patrol_plan, ShoulderZone
+
+# 같은 자리에서 이만큼 실패하면 길이 막힌 것으로 보고 순찰을 끝낸다. 통신이 끊겨 생긴
+# 실패는 세지 않는다.
+MAX_PATROL_FAILURES = 3
+# 지난번 실패한 곳에서 이만큼(m) 나아갔으면 막힌 것이 아니므로 실패 횟수를 0으로 되돌린다.
+PROGRESS_DISTANCE = 0.5
+# 모서리에서 도는 중이면 남은 각도가 이만큼(rad) 줄었을 때 나아간 것으로 본다. 벽에 가까이 서면
+# spin이 부딪힌다고 보고 조금씩 끊어 돈다. 로봇이 둥글어 제자리 회전은 이어서 해도 안전하다.
+PROGRESS_TURN = math.radians(5)
+# 라이다나 바퀴 위치가 이보다(초) 오래됐으면 통신이 끊긴 것으로 본다(계약서 >0.5s 기준).
+STALE_AGE = 0.5
+# 끊겼던 값이 이 시간(초) 동안 계속 정상이어야 다시 출발한다. 끊김은 몰려서 오는 일이 많다.
+STABLE_TIME = 1.0
+# 이 시간(초) 안에 통신이 돌아오지 않으면 순찰을 끝낸다. 한참 뒤에 갑자기 움직이면 위험하다.
+WAIT_TIMEOUT = 15.0
+# 순찰 모서리에 이만큼(m) 가까워지면 도착한 것으로 본다. Nav2의 도착 기준
+# 8cm는 사고 지점 배치용이다. 모서리에서 그만큼 맞추려 하면, 위치 추정이 조금만 어긋나도
+# 목표가 벽에 붙어 앞뒤로 움찔거리다 막힌다.
+CORNER_RADIUS = 0.15
+# 모서리에서 회전한 뒤 카메라 보정(line_aligned)을 기다리는 시간(초). 보통 1~2초, 영상이
+# 초당 2장이면 4~5초 걸린다. 카메라는 보조이므로, 이 시간이 지나면 보정 없이도 출발한다.
+LOOK_TIMEOUT = 7.0
+# 회전 후 방향이 이보다(rad) 틀어져 있으면 출발하지 않고 다시 돈다. 통신이 늦으면 회전을 제때
+# 멈추지 못해 30도쯤 더 돌기도 하는데, 그대로 가면 갓길 선을 밟는다. 더 작게 잡으면 spin이
+# 지나쳐서 좌우로 되풀이한다(9도를 맞추려다 반대로 10도, 시뮬레이션). 이보다 작은 차이는
+# Nav2가 가면서 맞춘다.
+TURN_TOLERANCE = math.radians(15)
+# 더 도는 양을 뺀 뒤에도 최소한 이만큼(rad)은 돌린다. 0이면 spin이 움직이지 않고 끝난다.
+MIN_SPIN = math.radians(2)
+# 한 모서리에서 다시 도는 최대 횟수. 넘으면 그대로 출발한다(Nav2가 가면서 방향을 맞춘다).
+MAX_EXTRA_TURNS = 3
+# 90도 회전은 4초쯤 걸린다. 바퀴가 헛도는 등으로 이 시간(초)을 넘기면 실패로 본다.
+SPIN_TIMEOUT = 10.0
+# 남은 경로가 직선거리의 이 배수 + 여유(m)보다 길면 반대로 도는 경로로 본다. 갓길은 고리
+# 모양이라, 앞이 막힌 것으로 보이면 Nav2가 반대 방향으로 한 바퀴 가까이 돌아가려 한다.
+DETOUR_RATIO = 1.2
+DETOUR_MARGIN = 0.5
+# 도킹을 시작하는 위치: 주차 위치에서 뒤로 이만큼 떨어진 곳(m). Create3는 도크를 정면으로
+# 보면서 가까이(0.5m 안팎) 있어야 도크의 적외선 신호를 찾는다.
+DOCK_APPROACH = 0.45
+
+
+class PatrolAndDeployNode(Node):
+    """
+    갓길 전용 주행 노드.
+
+    Fail-Safe: 금지구역 지도나 현재 위치를 모르면 어떤 목표도 보내지 않는다.
+    이탈 시에는 Nav2 목표만 취소한다. /cmd_vel=0 강제 정지는 amr_failsafe의 책임이다.
+    """
+
+    def __init__(self):
+        super().__init__('patrol_and_deploy_node')
+        self._zone = None
+        self._robot_xy = None
+        self._moving = False
+        self._goal_handle = None
+        # 늦게 도착한 이전 목표의 응답이 새 목표 상태를 덮지 않도록 번호로 구분한다.
+        self._goal_id = 0
+
+        path = self.declare_parameter('semantic_map', '').value
+        self._patrol_points, self._patrol_laps, self._dock_pose = (
+            load_patrol_plan(path, self.get_namespace().strip('/')) if path else ([], 1, None))
+        # 순찰에서 남은 이동 목록 [(이름, x, y, 다음 방향 yaw), ...].
+        self._route = []
+        self._patrolling = False
+        # 'go'(이동) -> 'turn'(모서리에서 멈춘 뒤 회전) -> 'look'(카메라 보정 대기) -> 'go'
+        # 실패하거나 통신이 끊기면 'wait'(정지)로 갔다가 _resume_phase부터 이어서 한다.
+        self._phase = 'go'
+        # 왼쪽 선을 따라 똑바로 가는 구간이면 True. 이때는 돌아가는 경로를 거부한다.
+        self._straight = False
+        self._look_deadline = 0.0
+        self._extra_turns = 0
+        self._resume_phase = 'go'
+        self._wait_started = 0.0
+        self._scan_stamp = None
+        # 값이 계속 정상이기 시작한 시각(끊긴 동안은 None)과, 마지막으로 끊겨 있던 시각.
+        self._fresh_since = None
+        self._last_stale = -math.inf
+        # 지난번 실패한 위치와, 그때 모서리에서 남아 있던 회전 각도(도는 중이 아니면 0).
+        self._failed_xy = None
+        self._failed_turn = 0.0
+        self._patrol_failures = 0
+        self._patrol_started = None
+        self._docked = False
+        self._dock = ActionClient(self, Dock, 'dock')
+        self.create_subscription(
+            DockStatus, 'dock_status', self._on_dock_status, qos_profile_sensor_data)
+        self.create_service(Trigger, '~/start_patrol', self._on_start_patrol)
+        self.create_service(Trigger, '~/stop_patrol', self._on_stop_patrol)
+        # 멈추라는 명령이 늦게 닿아 더 도는 각도(도). 회전을 명령할 때 미리 뺀다. 로봇과
+        # behavior_server의 max_rotational_vel에 따라 다르므로 launch에서 정한다.
+        self._overshoot = math.radians(self.declare_parameter('spin_overshoot_deg', 0.0).value)
+        # 라이다는 BEST_EFFORT로 온다. RELIABLE로 구독하면 받지 못한다.
+        self.create_subscription(LaserScan, 'scan', self._on_scan, qos_profile_sensor_data)
+        self.create_subscription(Bool, 'line_aligned', self._on_aligned, 1)
+        self._save_image = self.create_client(Trigger, 'line_tracker_node/save_image')
+        # 영상이나 라이다가 아예 오지 않아도 알아채야 하므로 수신 콜백과 따로 검사한다.
+        # 시간 제한이 확실히 지켜지도록, 외부에서 받는 시계(use_sim_time)와 무관한 시계를 쓴다.
+        self.create_timer(0.1, self._check_state, clock=Clock(clock_type=ClockType.STEADY_TIME))
+        self._clear_costmaps = [
+            self.create_client(ClearEntireCostmap, f'{name}_costmap/clear_entirely_{name}_costmap')
+            for name in ('global', 'local')]
+
+        self._nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self._spin = ActionClient(self, Spin, 'spin')
+        self._tf = Buffer()
+        self._listener = TransformListener(self._tf, self)
+        # 두 토픽은 값이 바뀔 때만 발행되므로, 늦게 켜져도 마지막 값을 받는 QoS를 쓴다.
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        # 금지구역은 Nav2 설정과 같은 절대 이름을 쓴다(시뮬레이션 네임스페이스와 무관).
+        self.create_subscription(OccupancyGrid, '/keepout_filter_mask', self._on_mask, latched)
+        self.create_subscription(
+            PoseWithCovarianceStamped, 'amcl_pose', self._on_pose, latched)
+        self.create_subscription(PointStamped, 'clicked_point', self._on_click, 10)
+
+    def _on_mask(self, msg):
+        """Nav2가 쓰는 것과 같은 금지구역 지도로 구간을 만들어 판정 기준을 일치시킨다."""
+        cells = np.array(msg.data, dtype=np.int8).reshape(msg.info.height, msg.info.width)
+        origin = msg.info.origin.position
+        # 0만 갓길이다. 목표는 여기에만 보낸다. -1(모름)은 갓길에 닿은 벽 자리다.
+        self._zone = ShoulderZone(cells == 0, msg.info.resolution, (origin.x, origin.y))
+        self._zone.wall_edge = cells == -1
+        self.get_logger().info('갓길 구간을 받았습니다.')
+
+    def _on_pose(self, msg):
+        """현재 위치를 갱신하고, 주행 중 갓길 선을 넘었으면 목표를 취소한다."""
+        position = msg.pose.pose.position
+        self._robot_xy = (position.x, position.y)
+        if self._moving and self._zone.has_left(*self._robot_xy):
+            self.get_logger().error('갓길을 벗어나 주행을 취소합니다.')
+            self.cancel_goal()
+
+    def _on_click(self, msg):
+        """RViz 'Publish Point'로 찍은 점으로 이동한다. 도착 방향은 진행 방향이다."""
+        if msg.header.frame_id != 'map':
+            self.get_logger().warning('map 좌표계의 점만 사용할 수 있습니다.')
+            return
+        if self._patrolling and not self._route:
+            # Nav2와 Create3가 동시에 바퀴를 움직이는 일을 막는다.
+            self.get_logger().warning('도킹 중에는 목표를 받지 않습니다.')
+            return
+        yaw = 0.0
+        if self._robot_xy is not None:
+            yaw = math.atan2(msg.point.y - self._robot_xy[1], msg.point.x - self._robot_xy[0])
+        if self.send_shoulder_goal(msg.point.x, msg.point.y, yaw):
+            # 사람이 찍은 목표가 우선이다. 도착한 뒤 순찰로 돌아가지 않는다.
+            self._patrolling = False
+
+    def _on_dock_status(self, msg):
+        """도킹 여부를 기록한다. 도킹한 채로 출발하는 것을 막는 데 쓴다."""
+        self._docked = msg.is_docked
+
+    def _on_stop_patrol(self, request, response):
+        """
+        순찰을 끝낸다. 정지 도구가 Nav2 목표 취소와 함께 호출한다.
+
+        선을 확인하거나 통신을 기다리는 동안에는 취소할 Nav2 목표가 없다. 이 호출이 없으면
+        정지를 놓치고, 정지가 풀린 뒤 저절로 출발할 수 있다.
+        """
+        # 방금 보낸 회전 명령이 뒤늦게 수락돼 움직이지 않도록 이 노드의 목표도 바로 취소한다.
+        self.cancel_goal('정지 명령을 받았습니다.')
+        response.success = True
+        return response
+
+    def _on_start_patrol(self, request, response):
+        """가장 가까운 지점부터 순찰을 시작한다. 시작하지 못하면 이유를 응답한다."""
+        response.success = False
+        points = self._patrol_points
+        if self._patrolling:
+            response.message = '이미 순찰 중입니다.'
+        elif self._docked:
+            response.message = '도킹 상태입니다. 먼저 도크에서 빼 주세요.'
+        elif not points:
+            response.message = 'semantic_map.json에 patrol_points가 없습니다.'
+        elif self._zone is None or self._robot_xy is None:
+            response.message = '갓길 구간이나 현재 위치를 아직 모릅니다.'
+        else:
+            route = self._plan_route()
+            blocked = [name for name, x, y, _ in route if not self._zone.fits_robot(x, y)]
+            if blocked:
+                # 중간에 막히지 않도록 출발 전에 전체를 검사한다(지도 교체 후 지점 미수정 등).
+                response.message = f'갓길 밖이거나 경계에 너무 가까운 지점: {blocked[0]}'
+            else:
+                self._route = route
+                self._phase = 'go'
+                self._straight = False
+                self._patrol_failures = 0
+                self._failed_xy = None
+                self._patrol_started = self.get_clock().now()
+                self._patrolling = True
+                self._go_to_next()
+                response.success = self._patrolling
+                response.message = '순찰 시작' if response.success else '출발하지 못했습니다.'
+        if not response.success:
+            self.get_logger().warning(f'순찰 시작 거부: {response.message}')
+        return response
+
+    def _plan_route(self):
+        """가장 가까운 지점에서 시작해 정해진 바퀴를 돌고 도크 앞까지 가는 목록을 만든다."""
+        points = self._patrol_points
+        count = len(points)
+        start = min(range(count), key=lambda i: math.dist(points[i], self._robot_xy))
+        route = []
+        for step in range(count * self._patrol_laps):
+            x, y = points[(start + step) % count]
+            following = points[(start + step + 1) % count]
+            # 다음 지점을 바라보며 도착해, 출발할 때 모서리에서 크게 돌지 않게 한다.
+            yaw = math.atan2(following[1] - y, following[0] - x)
+            route.append((f'순찰 지점 {step + 1}/{count * self._patrol_laps}', x, y, yaw))
+        if self._dock_pose is not None:
+            x, y, yaw = self._dock_pose
+            route.append(('도크 앞', x - DOCK_APPROACH * math.cos(yaw),
+                          y - DOCK_APPROACH * math.sin(yaw), yaw))
+        return route
+
+    def _go_to_next(self):
+        """남은 목록의 첫 지점으로 출발한다. 보낼 수 없는 상태면 순찰을 끝낸다."""
+        name, x, y, yaw = self._route[0]
+        self.get_logger().info(f'{name}(으)로 이동')
+        if not self.send_shoulder_goal(x, y, yaw):
+            self._end_patrol('목표를 보낼 수 없습니다.')
+
+    def _end_patrol(self, reason):
+        """순찰을 끝낸다. 다시 시작하려면 start_patrol을 새로 호출해야 한다."""
+        if self._patrolling:
+            self._patrolling = False
+            self._route = []
+            self._phase = 'go'
+            self.get_logger().warning(f'순찰 종료: {reason}')
+
+    def _continue_patrol(self, status):
+        """목표 결과에 따라 다음 단계로 가거나, 기다렸다가 다시 시도하거나, 순찰을 끝낸다."""
+        if status == GoalStatus.STATUS_CANCELED:
+            # 외부(stop_robot.py 등)에서 취소한 것이다. 다음 목표를 보내면 정지를 어기게 된다.
+            self._end_patrol('정지 명령으로 취소됐습니다.')
+        elif status != GoalStatus.STATUS_SUCCEEDED:
+            self._wait_and_retry()
+        elif self._phase == 'turn':
+            self._look()
+        else:
+            self._arrive()
+
+    def _wait_and_retry(self):
+        """
+        멈춘 채로 라이다와 바퀴 값이 안정될 때까지 기다린 뒤, 하던 단계를 다시 하게 한다.
+
+        바로 다시 보내지 않는 이유: 통신이 끊긴 동안에는 보내자마자 실패해서, 0.1초 만에
+        재시도 횟수를 다 써 버린다(실기에서 발생). 기다리는 중의 정지 명령은 stop_patrol로
+        들어와 순찰을 끝내므로, 나중에 저절로 출발하지 않는다.
+        """
+        self._goal_id += 1
+        self._moving = False
+        if self._goal_handle is not None:
+            self._goal_handle.cancel_goal_async()
+            self._goal_handle = None
+        self._resume_phase = self._phase
+        self._phase = 'wait'
+        self._wait_started = time.monotonic()
+        if self._data_age() > STALE_AGE:
+            self._last_stale = self._wait_started
+        # 방향이 틀어졌던 동안 엉뚱한 자리에 찍힌 장애물이 남으면 길이 막힌 것으로 보인다.
+        # 지우고 기다리는 1초 이상 동안 라이다가 실제 장애물을 다시 그린다.
+        for client in self._clear_costmaps:
+            if client.service_is_ready():
+                client.call_async(ClearEntireCostmap.Request())
+        self.get_logger().warning('멈춰서 상태를 확인합니다. 정상이면 이어서 갑니다.')
+
+    def _resume(self):
+        """기다리기 전에 하던 단계를 다시 한다. 같은 자리에서 계속 실패하면 순찰을 끝낸다."""
+        self._phase = self._resume_phase
+        # 끊김은 실패 직전에 시작됐을 수도 있어 1초 앞까지 본다.
+        if self._last_stale >= self._wait_started - 1.0:
+            self.get_logger().info('통신이 돌아와 순찰을 이어서 합니다.')
+        else:
+            turn = abs(self._remaining_turn() or 0.0) if self._phase == 'turn' else 0.0
+            if (self._failed_xy is None
+                    or math.dist(self._failed_xy, self._robot_xy) > PROGRESS_DISTANCE
+                    or (self._phase == 'turn' and self._failed_turn - turn > PROGRESS_TURN)):
+                self._patrol_failures = 0
+                self._failed_xy = self._robot_xy
+            self._failed_turn = turn
+            self._patrol_failures += 1
+            if self._patrol_failures >= MAX_PATROL_FAILURES:
+                self._end_patrol(f'같은 자리에서 {MAX_PATROL_FAILURES}번 실패했습니다. '
+                                 '길이 막혔는지 확인하세요.')
+                return
+        if self._phase == 'turn':
+            self._turn()
+        elif self._phase == 'look':
+            self._look()
+        else:
+            self._go_to_next()
+
+    def _on_scan(self, msg):
+        """라이다 값의 측정 시각만 기억한다."""
+        self._scan_stamp = Time.from_msg(msg.header.stamp)
+
+    def _data_age(self):
+        """
+        라이다와 바퀴 위치(odom) 중 더 오래된 값의 나이(초). 받은 적이 없으면 무한대.
+
+        받은 시각이 아니라 측정 시각을 본다. 통신이 풀리면 밀린 옛 값이 한꺼번에 들어오는데,
+        받은 시각으로 보면 옛 값을 정상으로 착각한다.
+        """
+        try:
+            odom = self._tf.lookup_transform('odom', 'base_link', Time()).header.stamp
+        except TransformException:
+            return math.inf
+        if self._scan_stamp is None:
+            return math.inf
+        now = self.get_clock().now().nanoseconds
+        oldest = min(self._scan_stamp.nanoseconds, Time.from_msg(odom).nanoseconds)
+        return (now - oldest) / 1e9
+
+    def _check_state(self):
+        """통신 상태를 기록하고, 기다리는 단계(look, wait)의 시간이 됐는지 확인한다."""
+        now = time.monotonic()
+        if self._data_age() > STALE_AGE:
+            self._fresh_since = None
+            self._last_stale = now
+        elif self._fresh_since is None:
+            self._fresh_since = now
+        if not self._patrolling or self._phase not in ('look', 'wait'):
+            return
+        if self._phase == 'look':
+            # 통신이 끊긴 채로 출발하지 않는다. 돌아오면 바로 이 조건으로 다시 들어온다.
+            if now >= self._look_deadline and self._fresh_since is not None:
+                self.get_logger().warning('갓길 선을 확인하지 못했지만 지점을 향해 계속 갑니다.')
+                if self._save_image.service_is_ready():
+                    self._save_image.call_async(Trigger.Request())
+                self._leave_corner()
+        elif (self._fresh_since is not None
+                and now - max(self._fresh_since, self._wait_started) >= STABLE_TIME):
+            self._resume()
+        elif now - self._wait_started >= WAIT_TIMEOUT:
+            self._end_patrol(f'{WAIT_TIMEOUT:.0f}초 동안 통신이 안정되지 않았습니다.')
+
+    def _arrive(self):
+        """현재 지점에 도착했을 때, 선을 확인할 모서리면 회전하고 아니면 바로 넘어간다."""
+        _, x, y, yaw = self._route[0]
+        if len(self._route) > 1 and self._line_expected(x, y, yaw):
+            self._phase = 'turn'
+            self._extra_turns = 0
+            self.get_logger().info('모서리 도착. 다음 방향으로 회전')
+            self._turn()
+        else:
+            self._straight = False
+            self._advance()
+
+    def _line_expected(self, x, y, yaw):
+        """
+        (x, y)에서 yaw로 갈 때 지도에서 왼쪽에 갓길 선이 있어야 하면 True.
+
+        1m 앞의 왼쪽 45cm가 금지구역인지로 판단한다. 갓길 폭이 60cm라 가운데에서 선까지는
+        약 30cm다. 선을 무시하기로 한 도크 쪽은 이 자리가 열려 있어 확인을 건너뛴다.
+        """
+        ahead, left = 1.0, 0.45
+        return not self._zone.contains(
+            x + ahead * math.cos(yaw) - left * math.sin(yaw),
+            y + ahead * math.sin(yaw) + left * math.cos(yaw))
+
+    def _turn(self):
+        """
+        진행 중인 이동을 끝내고, 멈춘 것이 확인되면 제자리에서 다음 방향으로 돈다.
+
+        NavigateToPose로 돌지 않는 이유: 도는 동안 위치 추정이 10cm쯤 밀리는데, 그러면 Nav2가
+        밀린 만큼 되돌아가려고 반대로 돌며 헤맨다. spin은 바퀴 회전량만 보고 정한 각도를 돈다.
+        """
+        # 이전 이동의 결과가 순찰 상태를 바꾸지 않도록 번호를 올린다.
+        self._goal_id += 1
+        handle, self._goal_handle = self._goal_handle, None
+        if handle is None:
+            self._start_spin(self._goal_id)
+            return
+        # 이동이 끝나기 전에 돌리면 두 명령이 동시에 바퀴로 나간다.
+        handle.get_result_async().add_done_callback(
+            lambda _, goal_id=self._goal_id: self._start_spin(goal_id))
+        handle.cancel_goal_async()
+
+    def _start_spin(self, goal_id):
+        """현재 방향에서 다음 방향까지의 각도만큼 돈다. 그사이 정지됐으면 아무것도 하지 않는다."""
+        if goal_id != self._goal_id or not self._patrolling:
+            return
+        angle = self._remaining_turn()
+        if angle is None:
+            self._wait_and_retry()
+            return
+        if not self._spin.server_is_ready():
+            self._moving = False
+            self._end_patrol('Nav2의 spin이 준비되지 않았습니다.')
+            return
+        goal = Spin.Goal()
+        goal.target_yaw = math.copysign(
+            max(abs(angle) - self._overshoot, min(abs(angle), MIN_SPIN)), angle)
+        goal.time_allowance = Duration(seconds=SPIN_TIMEOUT).to_msg()
+        self._moving = True
+        self._spin.send_goal_async(goal).add_done_callback(
+            partial(self._on_goal_response, goal_id))
+
+    def _remaining_turn(self):
+        """
+        현재 방향에서 다음 방향까지 남은 각도(rad, 왼쪽이 양수). 현재 방향을 모르면 None.
+
+        -180~180도로 맞춰 항상 가까운 쪽으로 돈다. 반시계 순찰의 모서리에서는 왼쪽 90도다.
+        """
+        try:
+            q = self._tf.lookup_transform('map', 'base_link', Time()).transform.rotation
+        except TransformException:
+            return None
+        angle = self._route[0][3] - 2 * math.atan2(q.z, q.w)
+        return math.atan2(math.sin(angle), math.cos(angle))
+
+    def _look(self):
+        """회전을 마치고 서서, 카메라가 왼쪽 선으로 위치와 방향을 맞추기를 기다린다."""
+        self._phase = 'look'
+        self._look_deadline = time.monotonic() + LOOK_TIMEOUT
+
+    def _leave_corner(self):
+        """다음 지점으로 출발한다. 방향이 많이 틀어져 있으면 그만큼 다시 돈 뒤 확인한다."""
+        angle = self._remaining_turn()
+        if angle is None:
+            self._wait_and_retry()
+        elif abs(angle) > TURN_TOLERANCE and self._extra_turns < MAX_EXTRA_TURNS:
+            self._extra_turns += 1
+            self.get_logger().info(f'방향이 {math.degrees(angle):+.0f}도 남아 다시 맞춥니다.')
+            self._phase = 'turn'
+            self._turn()
+        else:
+            self._straight = True
+            self._advance()
+
+    def _advance(self):
+        """현재 지점을 끝내고 다음 지점으로 간다. 남은 지점이 없으면 도킹한다."""
+        self._phase = 'go'
+        self._route.pop(0)
+        if self._route:
+            self._go_to_next()
+            return
+        seconds = (self.get_clock().now() - self._patrol_started).nanoseconds / 1e9
+        self.get_logger().info(f'순찰 완료 ({seconds:.0f}초)')
+        self._start_docking()
+
+    def _on_aligned(self, msg):
+        """모서리에서 기다리는 중에 위치가 왼쪽 선과 맞았다는 알림이 오면 출발한다."""
+        if msg.data and self._patrolling and self._phase == 'look':
+            self.get_logger().info('왼쪽 갓길 선 확인')
+            self._leave_corner()
+
+    def _start_docking(self):
+        """
+        도크 앞에서 도킹을 시작한다.
+
+        실기는 Create3의 /dock에 맡긴다. 적외선으로 도크를 보며 맞추므로 AMCL보다 정확하다.
+        Gazebo에는 /dock이 없어 주차 위치까지 Nav2로 이동한다.
+        """
+        if self._dock_pose is None:
+            self._end_patrol('이 로봇의 도크 위치가 없어 도킹하지 않습니다.')
+        elif self._dock.server_is_ready():
+            self.get_logger().info('도킹 시작')
+            self._dock.send_goal_async(Dock.Goal()).add_done_callback(self._on_dock_response)
+        elif self.get_parameter('use_sim_time').value:
+            self.get_logger().info('가상 도크로 주차')
+            self._patrolling = False
+            self.send_shoulder_goal(*self._dock_pose, parking=True)
+        else:
+            self._end_patrol('/dock을 찾을 수 없어 도크 앞에서 멈췄습니다.')
+
+    def _on_dock_response(self, future):
+        """Create3가 도킹을 수락했는지 확인한다."""
+        handle = future.result()
+        if not handle.accepted:
+            self._end_patrol('도킹이 거절됐습니다.')
+        elif not self._patrolling:
+            # 수락을 기다리는 사이 다른 목표를 받았다면 도킹하지 않는다.
+            handle.cancel_goal_async()
+        else:
+            handle.get_result_async().add_done_callback(self._on_dock_result)
+
+    def _on_dock_result(self, future):
+        """도킹 결과를 알린다. 실패해도 자동으로 다시 시도하지 않는다(도크 충돌 방지)."""
+        if future.result().result.is_docked:
+            self._end_patrol('도킹했습니다.')
+        else:
+            self._end_patrol('도킹하지 못했습니다. 로봇과 도크를 확인하세요.')
+
+    def _reject_reason(self, x, y, parking):
+        """목표를 보내면 안 되는 이유를 반환한다. 문제가 없으면 None."""
+        if self._zone is None:
+            return '갓길 구간을 아직 받지 못했습니다.'
+        if self._robot_xy is None:
+            return '현재 위치를 모릅니다(/amcl_pose 없음).'
+        if self._zone.has_left(*self._robot_xy):
+            return '로봇이 갓길 밖에 있습니다.'
+        # 가상 주차 자리는 지도의 도크 자국과 붙어 있어 여유 거리 검사를 통과할 수 없다.
+        if self._zone.has_left(x, y) if parking else not self._zone.fits_robot(x, y):
+            return '목표가 갓길 밖이거나 선에 너무 가깝습니다.'
+        if not self._nav.server_is_ready():
+            return 'Nav2가 준비되지 않았습니다.'
+        return None
+
+    def send_shoulder_goal(self, x, y, yaw, parking=False):
+        """
+        갓길 안의 목표 (x, y[m], yaw[rad], map 좌표계)로 이동을 시작한다.
+
+        parking: 가상 도크에 주차할 때만 True. 도크 자국 옆까지 가는 것을 허용한다.
+        반환값: 전송했으면 True, 거부했으면 False. 거부해도 진행 중이던 주행은 유지된다.
+        """
+        reason = self._reject_reason(x, y, parking)
+        if reason:
+            self.get_logger().warning(f'목표 거부 ({x:.2f}, {y:.2f}): {reason}')
+            return False
+
+        goal = NavigateToPose.Goal()
+        goal.pose.header.frame_id = 'map'
+        goal.pose.header.stamp = self.get_clock().now().to_msg()
+        goal.pose.pose.position.x = x
+        goal.pose.pose.position.y = y
+        goal.pose.pose.orientation.z = math.sin(yaw / 2.0)
+        goal.pose.pose.orientation.w = math.cos(yaw / 2.0)
+
+        self._goal_id += 1
+        self._moving = True
+        self._nav.send_goal_async(
+            goal, feedback_callback=partial(self._on_feedback, self._goal_id)
+        ).add_done_callback(partial(self._on_goal_response, self._goal_id))
+        self.get_logger().info(f'갓길 목표 전송 ({x:.2f}, {y:.2f})')
+        return True
+
+    def cancel_goal(self, reason='주행을 취소했습니다.'):
+        """진행 중인 목표를 취소한다. 아직 수락 전이면 수락되는 즉시 취소된다."""
+        self._end_patrol(reason)
+        self._goal_id += 1
+        self._moving = False
+        if self._goal_handle is not None:
+            self._goal_handle.cancel_goal_async()
+            self._goal_handle = None
+
+    def _on_goal_response(self, goal_id, future):
+        """Nav2의 수락 여부를 처리한다."""
+        handle = future.result()
+        if goal_id != self._goal_id:
+            # 수락을 기다리는 사이 취소되거나 교체된 목표이므로 실행되지 않게 한다.
+            if handle.accepted:
+                handle.cancel_goal_async()
+            return
+        if not handle.accepted:
+            self._moving = False
+            self.get_logger().error('Nav2가 목표를 거절했습니다.')
+            if self._patrolling:
+                # 통신이 끊겨 현재 위치를 모를 때도 거절하므로 기다렸다가 다시 보낸다.
+                self._wait_and_retry()
+            return
+        self._goal_handle = handle
+        handle.get_result_async().add_done_callback(partial(self._on_result, goal_id))
+
+    def _on_feedback(self, goal_id, message):
+        """순찰 모서리에 충분히 가까워지면 도착으로 처리한다. 도크 앞은 정확히 맞춘다."""
+        if goal_id != self._goal_id or not self._patrolling or self._phase != 'go':
+            return
+        position = message.feedback.current_pose.pose.position
+        distance = math.dist((position.x, position.y), self._route[0][1:3])
+        if (self._straight and message.feedback.distance_remaining
+                > DETOUR_RATIO * distance + DETOUR_MARGIN):
+            self._refuse_detour()
+        elif len(self._route) > 1 and distance <= CORNER_RADIUS:
+            self._arrive()
+
+    def _refuse_detour(self):
+        """반대 방향으로 도는 경로를 따라가지 않고 다시 계획시킨다. 반복되면 순찰을 끝낸다."""
+        self.get_logger().warning('반대 방향으로 도는 경로라 거부합니다.')
+        self._wait_and_retry()
+
+    def _on_result(self, goal_id, future):
+        """현재 목표의 최종 결과를 기록한다."""
+        if goal_id != self._goal_id:
+            return
+        self._moving = False
+        self._goal_handle = None
+        status = future.result().status
+        turning = self._patrolling and self._phase == 'turn'
+        if status == GoalStatus.STATUS_SUCCEEDED:
+            self.get_logger().info('회전 완료' if turning else '갓길 목표에 도착했습니다.')
+        else:
+            self.get_logger().error(
+                '회전하지 못했습니다.' if turning else '갓길 목표에 도착하지 못했습니다.')
+        if self._patrolling:
+            self._continue_patrol(status)
+
+
+def main():
+    """노드를 실행한다."""
+    rclpy.init()
+    node = PatrolAndDeployNode()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()
