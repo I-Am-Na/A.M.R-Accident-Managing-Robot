@@ -1,0 +1,14 @@
+# [파일 역할]    vehicle_detection_node 설정 (기본은 R1 = 로봇 3)
+# [소속 파트]    vision
+# [핵심 로직]    실행 방법과 R2 설정은 vision/ros2_ws/src/vision_common/README_car.md
+# [입출력 계약]  interface-contract-v1.md 2장
+# [의존성/참고]  가중치 폴더(config.json, model.safetensors)는 커밋하지 않고 따로 전달
+vehicle_detection_node:
+  ros__parameters:
+    robot_id: R1
+    camera_topic: /robot3/oakd/rgb/image_raw/compressed    # 실제 로봇은 이름이 앞에 붙음
+    output_topic: /robot1/vision/metric_tracks
+    weights: vision/models/vehicle_rtdetr
+    conf: 0.40              # 이보다 확신이 낮으면 내보내지 않음
+    low_conf: 0.10          # 이미 추적 중인 물체를 이어 가는 데만 쓰는 낮은 기준
+    stale_seconds: 1.0      # 새 영상이 이만큼 안 오면 valid=false
