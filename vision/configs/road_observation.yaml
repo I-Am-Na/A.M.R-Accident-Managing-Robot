@@ -1,0 +1,13 @@
+# [파일 역할]    road_observation_node 설정
+# [소속 파트]    vision
+# [핵심 로직]    저장소 맨 위 폴더에서 아래처럼 실행
+#                ros2 run vision_r1 road_observation_node --ros-args --params-file vision/configs/road_observation.yaml
+# [입출력 계약]  interface-contract-v1.md 2장
+# [의존성/참고]  가중치 폴더(config.json, model.safetensors)는 커밋하지 않고 따로 전달
+road_observation_node:
+  ros__parameters:
+    robot_id: R1
+    camera_topic: /robot3/oakd/rgb/image_raw/compressed    # 실제 로봇은 이름이 앞에 붙음
+    output_topic: /robot1/vision/road_observation
+    weights: vision/models/road_seg
+    stale_seconds: 1.0      # 새 영상이 이만큼 안 오면 valid=false

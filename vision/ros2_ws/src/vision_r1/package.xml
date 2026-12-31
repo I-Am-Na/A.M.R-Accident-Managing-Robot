@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!--
+[파일 역할]    vision_r1 패키지 정보와 의존성
+[소속 파트]    vision
+[핵심 로직]    없음
+[입출력 계약]  없음
+[의존성/참고]  vision/README.md
+-->
+<package format="3">
+  <name>vision_r1</name>
+  <version>0.1.0</version>
+  <description>A.M.R R1 비전 (도로 인식)</description>
+  <maintainer email="todo@example.com">Team A3B3 Vision</maintainer>
+  <license>TODO</license>
+
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
