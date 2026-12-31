@@ -55,6 +55,7 @@ PRECHECK | PATROL | IDLE | ASSESS | EMERGENCY | WARN | EVAC | HANDOVER | RETURN 
 | PC 내부 | `/amcl_pose` | `geometry_msgs/msg/PoseWithCovarianceStamped` | `≤ 0.2s` 주기 | AMCL → PC 3 브릿지 |
 | PC 1 내부 *(Vision)* | `/robot1/vision/metric_tracks` | 커스텀/Track 메시지 *(팀 합의)* | 실시간 (10~15 Hz) | `RT-DETRv2-S` + `ByteTrack` + TF2 → 사고·인원 판정 |
 | PC 1 내부 *(Vision)* | `/robot1/vision/road_observation` | 커스텀/ROI 메시지 *(팀 합의)* | 실시간 | `road_observation_node` (승인 의미지도·차로/갓길 ROI) → 사고 판정 |
+| PC 1 내부 *(Vision → AMR)* | `/robot1/vision/evac_assessment` | `std_msgs/msg/String` *(JSON: 3.1 `person_count` 형식)* | 실시간 *(촬영 시각 기준 지연 `≤ 0.5s`)* | PC 1 Vision(인원·안전 경로 판정) → `evac_evade_node` *(※ `timestamp`는 영상 촬영 시각 + 시간대 오프셋 포함 ISO-8601 필수)* |
 | PC 2 내부 *(Vision)* | `/robot2/vision/metric_tracks`<br>`/robot2/vision/risk_event` | 커스텀/Track·Risk 메시지 *(팀 합의)* | 실시간 (10~15 Hz) | `RT-DETRv2-S` + `ByteTrack R2` → `rear_risk_node` (TTC/TTE) → PC 2 브릿지 |
 | PC → AMR | `/navigate_to_pose` *(Action)* | `nav2_msgs/action/NavigateToPose` | 이벤트 (`≤ 20.0s` 배치) | Nav2 클라이언트 → `bt_navigator` |
 | PC → AMR | `/dock` *(Action)* | `irobot_create_msgs/action/Dock` | 이벤트 (완료율 `≥ 90%`) | AMR 브릿지 → Create3 |

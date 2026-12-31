@@ -18,14 +18,14 @@
 * **치명적인 2차 사고 예방**: 고속도로 2차 사고는 전체 사고의 3.9%에 불과하지만 사망자의 **17.8%**를 차지하며(치사율 약 **5.4배**), 사고 당사자가 도로교통법상 안전삼각대·불꽃신호기 등 **간이 교통 통제 키트**를 직접 설치·통제하는 과정에서 2차 추돌에 무방비로 노출됩니다.
 * **안전순찰원 위험 노출 경감**: 고속 주행 차량 옆에서 반복 순찰·현장 통제를 수행하는 안전순찰원의 산재·공상(64건)과 과로 부담을 줄이고, 관제 담당자의 수동 승인(Human-in-the-Loop) 기반 안전 지휘 체계를 구축합니다.
 * **2대 1조 협업 운용 콘셉트**: 실내 9일 PoC(`2026-12-28 ~ 2027-01-05`) 환경의 **5~10m 축소 도로**에서 기존 **TurtleBot4 Standard 2대(R1·R2, 추가 구매비 0원)**를 GPS 없이 LiDAR SLAM으로 운용합니다.
-  * **R1 (전방 감독)**: 사고 현장 전방 배치 즉시 인원수 확인(`0~5명` / `UNKNOWN`)·안전 경로 확인 시 Create3 부저(`/cmd_audio`) 유도 알림음 기반 기본 대피 유도 수행 → R2 위험 접근 회피 신호 수신 시(`≤0.5초`) 긴급 사이렌 패턴 격상·잔여 인원 재확인(`≤1.5초`)·자체 안전 회피.
+  * **R1 (전방 감독)**: 사고 현장 전방 배치 즉시 인원수 확인(`0~5명` / `UNKNOWN`)·안전 경로 확인 시 Create3 부저(`/cmd_audio`) 유도 알림음 출력 및 안전지대 동행 유도 이동 수행(확인 불가·지연 `>0.5초`·경로 위험 시 소리·이동 즉시 정지) → R2 위험 접근 회피 신호 수신 시(`≤0.5초`) 즉시 긴급 사이렌 패턴 격상·`≤1.5초` 내 잔여 인원 재확인(성공 시 이동 유지, 실패 시 정지).
   * **R2 (후방 경계)**: 사고차 후단 `2.00±0.10m` 갓길 배치 → Create3 부저(`/cmd_audio`) 주의 비프음·관제 UI 경고로 사고 당사자의 간이 교통 통제 대체 → 후속 차량 비정상 접근(`TTC ≤ 3.0s` 또는 `TTE ≤ 5.5s`) 시 `≤0.5초` 내 R1 회피 신호 발행 및 긴급 사이렌 패턴 격상.
   * **PC 3 (중앙통제·관제)**: ROS 2 미연결 구역에서 FastAPI/WebSocket 기반 FSM 오케스트레이터, 공통 SLAM 지도·1대 선택 10fps MJPEG 실시간 영상·증빙 스냅샷 관제 UI, SQLite 사건/공백 DB, 2단계 모의 119 서버를 통합 운용.
 
 #### ② 단계별 개발 범위 및 제외 범위 (Scope)
 | 단계 | 핵심 개발 범위 |
 | :--- | :--- |
-| **1단계 · MVP**<br>*(최우선 Gate)* | • **무GPS SLAM & 순찰/IDLE**: 사전 정적 지도(`map.pgm + map.yaml`) 및 분리된 의미 지도 구축, 2대 공통 정렬(`≤0.15m`), 100% 커버리지 순찰(편도 `≤35s`) 및 IDLE 감시<br>• **사고 감지 & 2대 협업 배치**: `RT-DETRv2-S` + `ByteTrack`(ID 유지) 기반 `(차량 간 접촉 의심 OR 비정상 배치·방향) AND 차로 차단` 연속 프레임 판정(속도·3초 정지·급감속 조건 제외, 정상 정체 오탐 0건) → `≤2.0s` 비상 전환, `≤20.0s` 내 R1 전방 / R2 후방(`2.00±0.10m`, 이격 `≥0.30m`) 배치<br>• **후방 경고 & 대피 지원**: R2 부저 주의 비프음 경고 및 `≤0.5s` 회피 신호 선중계, R1 배치 즉시 인원 확인(`≥90%`)·부저 유도 알림음 기반 기본 대피 유도 및 위험 접근 시 긴급 사이렌 패턴 격상·자체 회피<br>• **관제 통제 & Fail-Safe**: 담당자 인증, 사건 ID 기반 스냅샷·감사 로그 DB 저장(`≤1.0s`), 수동 대피 확인·인계·종료 승인 후 복귀·자동 Dock(`≥90%`), 장애 시 `≤1.0s` `SAFE_HOLD` |
+| **1단계 · MVP**<br>*(최우선 Gate)* | • **무GPS SLAM & 순찰/IDLE**: 사전 정적 지도(`map.pgm + map.yaml`) 및 분리된 의미 지도 구축, 2대 공통 정렬(`≤0.15m`), 100% 커버리지 순찰(편도 `≤35s`) 및 IDLE 감시<br>• **사고 감지 & 2대 협업 배치**: `RT-DETRv2-S` + `ByteTrack`(ID 유지) 기반 `(차량 간 접촉 의심 OR 비정상 배치·방향) AND 차로 차단` 연속 프레임 판정(속도·3초 정지·급감속 조건 제외, 정상 정체 오탐 0건) → `≤2.0s` 비상 전환, `≤20.0s` 내 R1 전방 / R2 후방(`2.00±0.10m`, 이격 `≥0.30m`) 배치<br>• **후방 경고 & 대피 지원**: R2 부저 주의 비프음 경고 및 `≤0.5s` 회피 신호 선중계, R1 배치 즉시 인원 확인(`≥90%`)·부저 유도 알림음 기반 안전지대 동행 유도 이동 및 위험 접근 시 즉시 긴급 사이렌 패턴 격상·`≤1.5s` 재확인 후 이동 유지(실패 시 정지)<br>• **관제 통제 & Fail-Safe**: 담당자 인증, 사건 ID 기반 스냅샷·감사 로그 DB 저장(`≤1.0s`), 수동 대피 확인·인계·종료 승인 후 복귀·자동 Dock(`≥90%`), 장애 시 `≤1.0s` `SAFE_HOLD` |
 | **2단계 · 확장**<br>*(1단계 통과 후)* | • **모의 119 API 자동 호출**: 사고 확정 시 선호출 → R1 인원 확인 후 추가 전달(중복 0건, 실패 재시도/알림, **실제 119 송신 0건**)<br>• **2차 통합 객체 인식 (일정 여유도별 택1)**: ① **Option 1(최우선)** 포트홀·차선 손상 탐지(정밀도·재현율 `≥85%`, 위치 오차 `≤0.30m`, 승인 지도 자동 변경 0회) / ② **Option 2** 인원 트래킹·대피 경로 동적 재평가 / ③ **Option 3** 졸음·음주 운전 컨텍스트 탐지(단속·확정 0건, 낙하물 제외)<br>• **비상 우선순위 선점**: 평시 추론 중 사고 감지 시 `≤2.0s` 비상 선점, 종료 승인 후 `≤5.0s` 평시 재개 |
 | **Out-of-Scope** | NEOLIX X3 실제 구매·실도로 진입, 사람 탑승 대피 운송·물리적 차량 차단, 실제 119·경찰·도로공사 외부 송신, GPS 의존 측위, 음주 측정·단속, 자동 대피 완료 확정, 낙하물 탐지 |
 
@@ -100,8 +100,8 @@
 | **`PATROL / IDLE`** | AMR · Vision | `차량 간 접촉 의심·비정상 배치/방향 또는 차로 차단?` | `ASSESS` 진입 | 순찰(편도 `≤35s`) / IDLE 감시 지속 *(2단계 택1 병행)* |
 | **`ASSESS`** | Vision · PC 3 | `정상 정체(정렬·비접촉)인가?` | 오탐 차단(0건) → `PATROL / IDLE` 복귀 | `(접촉 의심 OR 배치·방향 이상) AND 차로 차단` 연속 프레임 확정(`≤2.0s`) → `EMERGENCY` (`event_id` 발급, 2단계 평시 추론 중단) |
 | **`EMERGENCY`** | PC 3 · AMR | `R1 전방 / R2 후방(2.00±0.10m) 배치 완료(≤20s)?` | `WARN` 진입 *(2단계: 모의 119 선호출)* | Nav2 재계획 (`>20s` 초과·경로 막힘 시 `SAFE_HOLD`) |
-| **`WARN`** | Vision(PC1·2) · AMR · PC 3 | `배치 즉시 R1 인원확인·부저 대피유도 수행 중, 접근 차량 TTC ≤ 3.0s 또는 TTE ≤ 5.5s?` | **R2→PC3→R1 `evade_signal` 선중계(`≤0.5s`)** → `EVAC` | R2 후방 부저 주의 비프음 & R1 부저 유도 알림음 기반 기본 대피 유도 유지 |
-| **`EVAC`** | Vision(PC1) · AMR | `긴급 사이렌 격상 후 잔여 인원 재확인(≤1.5s) & evac_path_safe?` | **긴급 사이렌 패턴(`/cmd_audio`)** + 긴급 대피 경보 + R1 자체 안전 회피 | `UNKNOWN` 보고 · 위험 방향 안내 차단 · 안전 정지 |
+| **`WARN`** | Vision(PC1·2) · AMR · PC 3 | `배치 즉시 R1 인원확인·부저 유도·안전지대 동행 이동 수행 중, 접근 차량 TTC ≤ 3.0s 또는 TTE ≤ 5.5s?` | **R2→PC3→R1 `evade_signal` 선중계(`≤0.5s`)** → `EVAC` | R2 후방 부저 주의 비프음 & R1 부저 유도 알림음·안전지대 동행 이동 유지 *(확인 불가·지연 `>0.5s`·경로 위험 시 소리·이동 즉시 정지)* |
+| **`EVAC`** | Vision(PC1) · AMR | `즉시 긴급 사이렌 격상 후 ≤1.5s 내(evade 이후 촬영 프레임 기준) 잔여 인원 재확인 & evac_path_safe?` | **긴급 사이렌 패턴(`/cmd_audio`)** + 안전지대 이동 유지 | `UNKNOWN`/`FAILED` 보고 · 위험 방향 안내 차단 · 안전 정지 |
 | **`HANDOVER`** | 모니터링(PC 3) | `관제 담당자 수동 대피 확인 & 종료 승인?` | `WS return_dock` 발행(`≤5.0s`) → `RETURN / DOCK` | 후방 경고 유지(`≤3.0s` 간격), 자동 철수 금지 |
 | **`RETURN / DOCK`** | AMR | `승인 후 2분 내(재시도 1회 포함) 안전 복귀 & /dock 완료(≥90%)?` | `ARRIVED` 보고 → `PATROL / IDLE` 전환 *(2단계 `≤5.0s` 재개)* | Nav2 최대 5초 대기, 주행·도킹 실패 시 1회 재시도; 재시도 실패·2분 초과 시 정지 후 `FAILED(detail)` 보고 및 관제 재승인 대기 *(`SAFE_HOLD` 미잠금, 자동 재출발/순찰 금지)* |
 | **`SAFE_HOLD`** *(전 구간 예외)* | 전 파트 | `통신 >0.5s / UNKNOWN / 위험 저전압 / 수동 정지 / 배치 중 경로 막힘?` *(복귀 중 막힘 제외)* | Nav2 Cancel + `/cmd_vel=0.0`(`≤1.0s`), PC 3 관제 UI 긴급 알림 대체, `downtime_logs` 기록 | 현재 상태 유지 |
@@ -134,6 +134,7 @@
 3. **커스텀 제어 노드 (`.py`) 설계**
    * **`amr_bridge_node.py`**: `/amcl_pose`, `/battery_state`, `/dock_status` 구독 → `0.2s` 주기로 PC 3 `WS telemetry` 송신 및 중앙 명령(`start_patrol`, `dispatch_emergency`, `evade_command`, `return_dock`, `safe_hold`, `recover_safe_hold`) 수신·`mission_ack` 회신.
    * **`patrol_and_deploy_node.py`**: 의미 지도 로드 → `start_patrol` 시 `/undock` 및 순찰 waypoint 반복 주행 → `dispatch_emergency` 수신 시 기존 Goal 즉시 Cancel 후 R1 전방 / R2 후방(`2.00±0.10m`) `/navigate_to_pose` 실행(`≤20.0s`). *(※ `return_dock` 처리는 아래 `return_dock_node.py`로 분리 구현되었으며, 최종 담당 노드 통합 여부는 주행 파트 합의 후 확정)*
+   * **`evac_evade_node.py` (`evac_evade_core.py`, R1 전용)**: 전방 배치 완료(`WARN`) 후 `/robot1/vision/evac_assessment`(`person_count` JSON, 촬영 시각 지연 `≤0.5s`)를 검증하여 부저 유도 알림음(`2.5s` 간격) 및 안전지대 동행 이동 신호를 제어하며(확인 불가·지연·경로 위험 시 소리·이동 즉시 정지), `evade_command` 수신(`EVAC`) 즉시 긴급 사이렌 패턴(`1.2s` 간격)으로 격상하고 `1.5s` 내(`evade` 이후 촬영 프레임 기준) 재확인 성공 시 이동 유지·실패 시 정지 및 `mission_ack(EVADE, FAILED)`를 보고합니다. *(※ 실제 안전지대 주행 및 `EVADE ARRIVED/FAILED` 보고는 주행 노드 연동 대상, 설정: `config/r1_evac_evade.yaml`)*
    * **`return_dock_node.py` (`return_dock_core.py`, R1·R2 공통)**: `return_dock` 수신 시 사건 번호·충전독 앞 좌표(`dock_approach_pose`)·현재 위치 검증 후 `ACCEPTED` 발행 → Nav2 미연결·거절 시 최대 `5초`(`nav_wait_sec=5`, `0.5s` 간격 재요청) 대기 → 승인부터 도킹까지 **전체 `120초`(`return_timeout_sec=120`)** 내 복귀 주행 및 `/dock` 실행(주행·도킹 실패 시 `max_retries=1` 1회 재시도). 재시도 실패 또는 2분 초과 시 정지 후 `mission_ack(RETURN_DOCK, FAILED, detail)` 9종(`return_timeout`, `nav_unavailable`, `return_blocked`, `dock_failed`, `event_mismatch`, `localization_unknown`, `dock_pose_unset`, `safe_hold`, `new_emergency`)을 보고하고 관제 재승인을 대기하며, **`SAFE_HOLD`로 잠그거나 자동 재출발/순찰을 수행하지 않습니다.** (설정: `config/r1_return_dock.yaml`, `config/r2_return_dock.yaml`)
    * **`failsafe_monitor_node.py`**: Heartbeat `>0.5s`, AMCL `UNKNOWN`, 위험 저전압, 비상 배치 중 경로 막힘 감지 시 즉시 Nav2 Goal Cancel + `/cmd_vel = 0.0` 발행(`≤1.0s`) + Create3 부저(`/cmd_audio`) 및 PC 3 관제 UI 긴급 알림 연동 *(로봇 OLED/LED 1단계 제외 / 단, `RETURN/DOCK` 복귀 중 길 막힘·도킹 실패는 `SAFE_HOLD` 대상에서 제외)*.
    * **배터리 보호 분기**: `PRECHECK` 기준 미만 → 출동 금지(`IDLE`/충전 유지) / 평시(`PATROL`) 저전압 → 순찰 중단·자동 `/dock` + `downtime_logs(CHARGING)` / 전 구간 위험 저전압 → 즉시 `SAFE_HOLD` + `downtime_logs(SAFE_HOLD)`.
@@ -221,7 +222,7 @@
 | AMR → PC | `/scan`, `/odom`, `/battery_state`, `/dock_status` | `LaserScan`, `Odometry`, `BatteryState`, `DockStatus` | `BEST_EFFORT`, 1~20 Hz | TB4 센서·Create3 → AMCL/Nav2·저전압·도킹 감시 |
 | AMR → PC | `/oakd/rgb/image_raw/compressed` *(선택: `/oakd/stereo/image_raw`)* | `CompressedImage` *(Image)* | `BEST_EFFORT`, 10~15 Hz (640×480) | OAK-D → Vision · 스냅샷 · MJPEG |
 | PC 내부 | `/initialpose`, `/amcl_pose` | `PoseWithCovarianceStamped` | 초기 1회 / `≤0.2s` | AMR 브릿지 ↔ AMCL |
-| PC 내부 (Vision) | `/robot1/vision/metric_tracks`, `/robot1/vision/road_observation`<br>`/robot2/vision/metric_tracks`, `/robot2/vision/risk_event` | 커스텀 Track/ROI/Risk 메시지 | 실시간 (10~15 Hz) | RT-DETRv2-S + ByteTrack → 사고·인원·TTC/TTE 판정 |
+| PC 내부 (Vision) | `/robot1/vision/metric_tracks`, `/robot1/vision/road_observation`, `/robot1/vision/evac_assessment`<br>`/robot2/vision/metric_tracks`, `/robot2/vision/risk_event` | 커스텀 Track/ROI/Risk 메시지<br>(`evac_assessment`: `String` JSON · `person_count` 형식) | 실시간 (10~15 Hz / 지연 `≤0.5s`) | RT-DETRv2-S + ByteTrack → 사고·인원(`evac_evade_node`)·TTC/TTE 판정 |
 | PC → AMR | `/navigate_to_pose`, `/dock`, `/undock` *(Action)* | `NavigateToPose`, `Dock`, `Undock` | 이벤트 (`≤20.0s` 배치) | Nav2 클라이언트·브릿지 → `bt_navigator`·Create3 |
 | PC → AMR | `/cmd_vel`, `/cmd_audio`<br>*(1단계 제외·선택: `/hmi/display/message`, `/hmi/led`)* | `Twist`, `AudioNoteVector` | 즉시(`≤1.0s`) / `≤3.0s` | Fail-Safe·경고 노드 → Create3 구동·부저 (`WARN` 유도·비프 / `EVAC` 사이렌) |
 
@@ -258,6 +259,7 @@
 
 * **보안 및 격리 원칙**:
   * ROS 2 네트워크는 `DOMAIN 3`(R1)과 `DOMAIN 4`(R2)로 물리·논리 격리하며, PC 3는 ROS 2를 설치/연결하지 않습니다.
+  * **테스트 환경 격리 주의**: PC에 TurtleBot4 Discovery Server 설정(`/etc/turtlebot4_discovery/setup.bash`)이 활성화되어 있으면 `ROS_DOMAIN_ID`를 바꿔도 실제 로봇과 통신이 섞일 수 있습니다. 단독/시뮬레이션 테스트 실행 전 반드시 `unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT` 및 `export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`로 로컬 격리를 적용합니다.
   * 비밀번호 해시·세션 시크릿·`.env`·모델 가중치(`.pt/.onnx/.engine`)·실행 DB(`.db/.sqlite3`)는 Git 추적에서 제외합니다.
   * 2단계 모의 119 서버는 로컬 테스트 URL로만 바인딩하여 실제 긴급기관 송신을 원천 차단합니다.
 * **오류 유형별 `SAFE_HOLD` 및 복구 절차**:
@@ -281,7 +283,7 @@
 | **시스템 모니터링** | FastAPI WS/REST 라우터, FSM 오케스트레이터, SQLite DB, 관제 UI | 미인증 요청 `401/403` 차단, `evade_signal→evade_command` 선중계 `≤0.5s`, 스냅샷 DB 저장 `≤1.0s`·UI 알림 `≤3.0s`, `downtime_logs` 중복 오픈 방지(`UNIQUE`), 수동 승인 없는 `return_dock` 차단 |
 
 ### 4.2 인터페이스 및 통신 통합 테스트 (Communication & Integration Test)
-1. **ROS 2 도메인 격리 테스트**: `PC 1(DOMAIN 3)`과 `PC 2(DOMAIN 4)` 동시 기동 시 상호 토픽/TF 간섭 0건 확인.
+1. **ROS 2 도메인 및 테스트 격리 테스트**: `PC 1(DOMAIN 3)`과 `PC 2(DOMAIN 4)` 동시 기동 시 상호 토픽/TF 간섭 0건 확인. 또한 단독·시뮬레이션 테스트 시 Discovery Server 환경 변수 해제 및 `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` 적용으로 실제 로봇 네트워크에 테스트 노드가 노출되지 않음을 확인.
 2. **WebSocket 실시간성 테스트**: `telemetry` 0.2s 주기 수신, 네트워크 강제 단절 시 `0.5s` 초과 즉시 양측 `SAFE_HOLD` 전환 및 `downtime_logs` 자동 기록 확인.
 3. **선중계 우선순위 부하 테스트**: DB 쓰기 지연을 인위적으로 주입한 상태에서 `evade_signal` 수신 → PC 1 `evade_command` 도달 시간이 `≤0.5s` 이내임을 검증.
 4. **영상·스냅샷 스트리밍 테스트**: `[R1 / R2]` 토글 전환 시 10fps MJPEG 프레임 안정성 및 `POST /api/events/snapshot` → `GET /api/snapshots/{id}` 무결성 검증.
