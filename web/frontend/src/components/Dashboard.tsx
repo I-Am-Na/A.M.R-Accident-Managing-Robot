@@ -95,7 +95,7 @@ function CasePanels({event, events, busy, refreshError, onRetryDetail, onAction,
       </div>
       {refreshError && <div className="actions">
         <span role="status">{refreshError}</span>
-        <button disabled={busy} onClick={onRetryDetail}>상세 다시 불러오기</button>
+        <button disabled={busy} onClick={onRetryDetail}>관제 데이터 다시 불러오기</button>
       </div>}
     </section>
     <Timeline event={event} onEvidence={setEvidence} />

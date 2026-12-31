@@ -2,7 +2,7 @@
 ===============================================================================
 [파일 역할]    관제 인증·조회·수동 조작 REST를 제공합니다.
 [소속 파트]    web/backend
-[핵심 로직]    운영자 세션 검사 → 시간순 사건 조회 또는 조작·관제 감시 공백 기록
+[핵심 로직]    운영자 인증, 시간순 사건 조회, 정지 잠금 검사와 관제 감시 공백 기록
 [입출력 계약]
   - Input: 로그인, 사건 ID, 조작 페이로드
   - Output: 사건·스냅샷·공백·조작 응답
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from app.core.auth import digest, operator, password_hash
 from app.core.settings import COOKIE, SESSION_SECONDS, valid_operator_password
-from app.db.database import connect, now, record
+from app.db.database import active_holds, connect, movement_blocked, now, record
 
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
@@ -180,7 +180,7 @@ def record_hold_downtime(db, action: str, event_id: str, timestamp: str):
                ON CONFLICT (robot_id, reason) WHERE end_time IS NULL DO NOTHING""",
             [(robot, event_id, timestamp) for robot in ("R1", "R2")],
         )
-    elif action == "recover":
+    elif action == "recover" and not active_holds(db):
         # 다른 사건의 정지가 유지되거나 관제 이력이 없는 공백은 닫지 않습니다.
         db.execute(
             """UPDATE downtime_logs SET end_time = MAX(start_time, ?)
@@ -189,14 +189,6 @@ def record_hold_downtime(db, action: str, event_id: str, timestamp: str):
                      SELECT 1 FROM event_history h WHERE h.event_id = downtime_logs.event_id
                        AND h.timestamp = downtime_logs.start_time AND h.entry_type = 'OPERATOR_ACTION'
                        AND json_extract(h.payload_json, '$.action') = 'safe-hold'
-                 )
-                 AND NOT EXISTS (
-                     SELECT 1 FROM (
-                         SELECT json_extract(payload_json, '$.action') AS action,
-                                ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY history_id DESC) AS rank
-                         FROM event_history WHERE entry_type = 'OPERATOR_ACTION'
-                           AND json_extract(payload_json, '$.action') IN ('safe-hold', 'recover')
-                     ) WHERE rank = 1 AND action = 'safe-hold'
                  )""",
             (timestamp,),
         )
@@ -220,6 +212,8 @@ def record_action(action: str, data: Action, user):
         elif action == "safe-hold":
             message = "정지 요청 기록 · 로봇 미연결 / 정지 미확인"
         else:
+            if action == "close" and active_holds(db):
+                raise HTTPException(409, "다른 사건의 관제 정지 해제 후 복귀할 수 있습니다.")
             expected, next_status, message = ACTIONS[action]
             if event["evacuation_status"] != expected:
                 raise HTTPException(409, "조작 순서가 현재 사건 상태와 맞지 않습니다.")
@@ -249,6 +243,8 @@ def start_patrol(data: StartPatrol, user=Depends(operator)):
     """연동 전에는 순찰 명령을 수락하지 않고 운영자에게 연결 상태를 알립니다."""
     if user["operator_id"] != data.operator_id:
         raise HTTPException(403, "조작 권한을 확인하세요.")
+    if movement_blocked():
+        raise HTTPException(409, "모든 사건의 관제 정지 해제 후 순찰을 시작할 수 있습니다.")
     raise HTTPException(409, "R1·R2 로봇 브릿지가 연결되지 않았습니다.")
 
 

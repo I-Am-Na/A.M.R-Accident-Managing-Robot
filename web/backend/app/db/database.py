@@ -2,7 +2,7 @@
 ===============================================================================
 [파일 역할]    SQLite 연결, 스키마 초기화와 사건 이력 저장을 담당합니다.
 [소속 파트]    web/backend
-[핵심 로직]    FK 적용·검증, 초기 계정 생성과 조작 이력 저장
+[핵심 로직]    FK 적용·검증, 초기 계정 생성, 이력 저장과 전역 정지 조회
 [입출력 계약]
   - Input: SQLite DDL, 초기 운영자 환경 변수
   - Output: SQLite 연결과 이력 ID
@@ -43,6 +43,25 @@ def record(db, event_id, kind, payload, *, robot=None, operator=None, occurred_a
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
         (event_id, kind, occurred_at or timestamp, timestamp, robot, operator, json.dumps(payload, ensure_ascii=False)),
     ).lastrowid
+
+
+def active_holds(db):
+    """사건별 마지막 정지·복구 조작을 기준으로 현재 잠긴 사건 ID를 반환합니다."""
+    rows = db.execute(
+        """SELECT event_id FROM (
+               SELECT event_id, json_extract(payload_json, '$.action') AS action,
+                      ROW_NUMBER() OVER (PARTITION BY event_id ORDER BY history_id DESC) AS rank
+               FROM event_history WHERE entry_type = 'OPERATOR_ACTION'
+                 AND json_extract(payload_json, '$.action') IN ('safe-hold', 'recover')
+           ) WHERE rank = 1 AND action = 'safe-hold'"""
+    )
+    return {row["event_id"] for row in rows}
+
+
+def movement_blocked():
+    """사건 배치와 순찰 시작 전에 전역 관제 정지가 남아 있는지 조회합니다."""
+    with connect() as db:
+        return bool(active_holds(db))
 
 
 def migrate_event_operator_fk(db):
