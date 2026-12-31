@@ -1,0 +1,353 @@
+# =============================================================================
+# [파일 역할]    R2용 Nav2 설정 (갓길 밖 진입 금지 포함)
+# [소속 파트]    robot
+# [핵심 로직]    turtlebot4_navigation 2.1.1의 nav2.yaml에서 다음만 변경
+#                1) 두 costmap에 keepout_filter 추가  2) 도착 오차 0.25 -> 0.08m
+#                3) 경로 계획 목표 오차 0.5 -> 0.05m
+#                4) local_costmap에서 static_layer 제외(벽은 라이다로만 판단)
+#                5) inflation_radius 0.45 -> 0.25m (로봇 반경 0.189m보다 작게 하지 말 것)
+#                6) 주행 제어를 DWB -> Regulated Pure Pursuit로 교체(모서리 안정화)
+#                7) global_costmap의 바탕 지도를 /map -> 1cm 갓길 지도로 교체
+#                8) 도착 방향 오차 0.25 -> 0.12rad
+#                9) global_costmap의 라이다 표시 거리 2.5 -> 1.0m
+# [입출력 계약]  - Input : /scan, /map, /costmap_filter_info
+#                - Output: /cmd_vel
+# [의존성/참고]  launch/shoulder_keepout.launch.py, SRD SR-F06~F08
+# =============================================================================
+bt_navigator:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: odom
+    bt_loop_duration: 10
+    default_server_timeout: 20
+    wait_for_service_timeout: 1000
+    action_server_result_timeout: 900.0
+    navigators: ["navigate_to_pose", "navigate_through_poses"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+    navigate_through_poses:
+      plugin: "nav2_bt_navigator::NavigateThroughPosesNavigator"
+    error_code_names:
+      - compute_path_error_code
+      - follow_path_error_code
+
+controller_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    controller_frequency: 20.0
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+    use_realtime_priority: false
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.5
+      movement_time_allowance: 10.0
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.08  # 후방 배치 2.00±0.10m보다 작게
+      yaw_goal_tolerance: 0.12  # 모서리에서 갓길 선과 나란히 서야 카메라로 확인할 수 있다
+    # DWB는 좁은 모서리에서 선이나 벽에 걸려 멈추는 일이 잦았다. 경로를 그대로 따라가고
+    # 방향이 크게 다르면 제자리에서 먼저 도는 방식(Regulated Pure Pursuit)으로 바꿨다.
+    FollowPath:
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 0.26
+      # 따라갈 앞쪽 지점까지의 거리. 실기는 명령이 0.5초쯤 늦게 반영돼, 0.30이면 직선에서 방향이
+      # 좌우로 평균 11도 흔들렸고 0.60이면 2~3도였다(시뮬레이션에 같은 지연을 넣은 값).
+      # 모서리는 멈춰서 돌므로 길어도 가로지르지 않지만, 0.80은 벽 쪽으로 붙어 자주 멈췄다.
+      lookahead_dist: 0.60
+      min_lookahead_dist: 0.40
+      max_lookahead_dist: 0.70
+      lookahead_time: 2.4
+      use_velocity_scaled_lookahead_dist: true
+      rotate_to_heading_angular_vel: 0.8
+      max_angular_accel: 2.0
+      use_rotate_to_heading: true
+      rotate_to_heading_min_angle: 0.5  # 이보다 더 틀어져 있으면 제자리 회전부터 한다
+      allow_reversing: false  # 후진은 카메라로 뒤를 볼 수 없어 쓰지 않는다
+      min_approach_linear_velocity: 0.05
+      approach_velocity_scaling_dist: 0.35
+      use_collision_detection: true
+      max_allowed_time_to_collision_up_to_carrot: 1.0
+      use_regulated_linear_velocity_scaling: true
+      regulated_linear_scaling_min_radius: 0.5
+      regulated_linear_scaling_min_speed: 0.10
+      use_cost_regulated_linear_velocity_scaling: false
+      transform_tolerance: 0.2
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      enable_stamped_cmd_vel: true
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 3
+      height: 3
+      # 로봇과 바깥벽 사이는 5cm 안팎이라, 6cm 칸이면 닿지 않아도 부딪힌다고 보고 멈춘다.
+      # 같은 이유로 로봇 크기에 기본으로 더해지는 1cm도 뺀다.
+      resolution: 0.03
+      footprint_padding: 0.0
+      footprint: "[[ 0.189,  0.000],
+                  [ 0.134, -0.134],
+                  [ 0.000, -0.189],
+                  [-0.134, -0.134],
+                  [-0.189,  0.000],
+                  [-0.134,  0.134],
+                  [ 0.000,  0.189],
+                  [ 0.134,  0.134]]"
+      # static_layer는 뺐다. SLAM 지도의 벽이 실제보다 안쪽에 있어, 60cm 갓길에서 지나갈 수
+      # 있는 길도 막힌 것으로 판단하고 멈춘다. 벽은 라이다(voxel_layer)가 본 위치를 쓴다.
+      # 금지구역(갓길 선)도 여기서는 뺐다. 이 지도는 부딪힐 물체가 있으면 멈추는 데 쓰는데, 선에
+      # 살짝 닿은 채로 서면 영영 출발하지 못한다(실기에서 60초). 경로는 global_costmap의
+      # 금지구역을 피해 만들어지고, 선을 넘으면 patrol_and_deploy_node가 주행을 취소한다.
+      plugins: ["voxel_layer", "inflation_layer"]
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 4.0
+        inflation_radius: 0.25
+      voxel_layer:
+        plugin: "nav2_costmap_2d::VoxelLayer"
+        enabled: true
+        publish_voxel_map: true
+        origin_z: 0.0
+        z_resolution: 0.05
+        z_voxels: 16
+        max_obstacle_height: 2.0
+        mark_threshold: 0
+        observation_sources: scan
+        scan:
+          topic: scan
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      always_send_full_costmap: true
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      enable_stamped_cmd_vel: true
+      update_frequency: 1.0
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_link
+      footprint: "[[ 0.189,  0.000],
+                  [ 0.134, -0.134],
+                  [ 0.000, -0.189],
+                  [-0.134, -0.134],
+                  [-0.189,  0.000],
+                  [-0.134,  0.134],
+                  [ 0.000,  0.189],
+                  [ 0.134,  0.134]]"
+      resolution: 0.06
+      track_unknown_space: true
+      # 금지구역도 벽처럼 여유를 두도록 inflation보다 먼저 적용한다.
+      plugins: ["static_layer", "obstacle_layer", "keepout_filter", "inflation_layer"]
+      keepout_filter:
+        plugin: "nav2_costmap_2d::KeepoutFilter"
+        enabled: true
+        filter_info_topic: "/costmap_filter_info"
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: scan
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+          # 회전 중에는 먼 벽의 점이 부채꼴로 번진다. 1cm 격자에서는 이 점들이 지워지지 않고
+          # 남아 갓길을 막은 것처럼 보였고, 로봇이 반대 방향으로 돌았다. 가까운 점만 쓴다.
+          obstacle_max_range: 1.0
+          obstacle_min_range: 0.0
+      # SLAM 지도(/map) 대신 1cm 갓길 지도를 쓴다. /map의 벽은 실제보다 안쪽에 있고 격자도 거칠어,
+      # 경로가 갓길 가운데가 아니라 빨간 선 쪽으로 밀렸다. 벽 자리는 라이다가 채운다.
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_topic: "/keepout_filter_mask"
+        map_subscribe_transient_local: true
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 4.0
+        inflation_radius: 0.25
+      always_send_full_costmap: true
+
+planner_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    #expected_planner_frequency: 20.0
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_navfn_planner::NavfnPlanner"
+      tolerance: 0.05  # 막힌 목표를 0.5m 옆으로 바꿔 배치 오차가 나는 것을 방지
+      use_astar: false
+      allow_unknown: true
+
+smoother_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      do_refinement: true
+
+behavior_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "assisted_teleop", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"
+    backup:
+      plugin: "nav2_behaviors::BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors::DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors::Wait"
+    assisted_teleop:
+      plugin: "nav2_behaviors::AssistedTeleop"
+    global_frame: map
+    local_frame: odom
+    robot_base_frame: base_link
+    transform_tolerance: 0.1
+    simulate_ahead_time: 2.0
+    # 실기는 명령이 0.6초쯤 늦게 반영돼, 1.0으로 돌면 90도를 돌 때 31~42도를 더 돌았다.
+    # 더 도는 양은 속도에 비례하므로 절반으로 낮췄다. 바꾸면 launch의 spin_overshoot_deg도 맞춘다.
+    max_rotational_vel: 0.5
+    min_rotational_vel: 0.2
+    rotational_acc_lim: 3.2
+
+waypoint_follower:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    loop_rate: 20
+    stop_on_failure: false
+    action_server_result_timeout: 900.0
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: true
+      waypoint_pause_duration: 200
+
+velocity_smoother:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    smoothing_frequency: 20.0
+    scale_velocities: False
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.26, 0.0, 1.0]
+    min_velocity: [-0.26, 0.0, -1.0]
+    max_accel: [2.5, 0.0, 3.2]
+    max_decel: [-2.5, 0.0, -3.2]
+    odom_topic: "odom"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0
+
+collision_monitor:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.2
+    source_timeout: 1.0
+    base_shift_correction: True
+    stop_pub_timeout: 2.0
+    # Polygons represent zone around the robot for "stop", "slowdown" and "limit" action types,
+    # and robot footprint for "approach" action type.
+    polygons: ["FootprintApproach"]
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      footprint_topic: "local_costmap/published_footprint"
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      min_points: 6
+      visualize: False
+      enabled: True
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "scan"
+      min_height: 0.15
+      max_height: 2.0
+      enabled: True
+
+docking_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    controller_frequency: 50.0
+    initial_perception_timeout: 5.0
+    wait_charge_timeout: 5.0
+    dock_approach_timeout: 30.0
+    undock_linear_tolerance: 0.05
+    undock_angular_tolerance: 0.1
+    max_retries: 3
+    base_frame: "base_link"
+    fixed_frame: "odom"
+    dock_backwards: false
+    dock_prestaging_tolerance: 0.5
+
+    # Types of docks
+    dock_plugins: ['simple_charging_dock']
+    simple_charging_dock:
+      plugin: 'opennav_docking::SimpleChargingDock'
+      docking_threshold: 0.05
+      staging_x_offset: -0.7
+      use_external_detection_pose: true
+      use_battery_status: false # true
+      use_stall_detection: false # true
+
+      external_detection_timeout: 1.0
+      external_detection_translation_x: -0.18
+      external_detection_translation_y: 0.0
+      external_detection_rotation_roll: -1.57
+      external_detection_rotation_pitch: -1.57
+      external_detection_rotation_yaw: 0.0
+      filter_coef: 0.1
+
+    # Dock instances
+    # The following example illustrates configuring dock instances.
+    # docks: ['home_dock']  # Input your docks here
+    # home_dock:
+    #   type: 'simple_charging_dock'
+    #   frame: map
+    #   pose: [0.0, 0.0, 0.0]
+
+    controller:
+      k_phi: 3.0
+      k_delta: 2.0
+      v_linear_min: 0.15
+      v_linear_max: 0.15
+
+lifecycle_manager_navigation:
+  ros__parameters:
+    bond_timeout: 10.0

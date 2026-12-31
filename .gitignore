@@ -22,6 +22,9 @@ build/
 **/ros2_ws/install/
 **/ros2_ws/log/
 
+# === Gazebo 시뮬레이션 패키지 (로컬 전용, 메시·텍스처 등 약 26MB) ===
+robot/ros2_ws/src/amr_gazebo/
+
 # === Vision Model Weights & Large Media ===
 vision/models/*.pt
 vision/models/*.pth
