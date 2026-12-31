@@ -8,6 +8,7 @@
                - Output: /cmd_audio, /amr/mission_ack(EVADE ACCEPTED/FAILED),
                  /amr/evac_move(START|STOP -> 주행 노드가 안전지대로 이동/정지)
                ※ /amr/* 와 evac_assessment는 계약서에 없는 PC 1 내부 토픽 (팀 합의 필요)
+               ※ cmd_audio는 로봇 이름이 앞에 붙도록 '/' 없이 쓴다 (예: /robot3/cmd_audio)
 [의존성/참고]  rclpy, irobot_create_msgs / 계약서 2장·3.1, SDD 3.1.1
 ===============================================================================
 """
@@ -65,7 +66,8 @@ class EvacEvadeNode(Node):
             Sound.SIREN: self.get_parameter('siren_interval_sec').value})
 
         # 명령과 보고는 유실되면 안 되므로 기본 RELIABLE QoS를 쓴다.
-        self._audio_pub = self.create_publisher(AudioNoteVector, '/cmd_audio', 10)
+        # 로봇 연결 이름은 '/' 없이 쓴다. 실행 시 __ns:=/robot3 이면 /robot3/cmd_audio가 된다.
+        self._audio_pub = self.create_publisher(AudioNoteVector, 'cmd_audio', 10)
         self._ack_pub = self.create_publisher(String, '/amr/mission_ack', 10)
         self._move_pub = self.create_publisher(String, '/amr/evac_move', 10)
         self.create_subscription(String, '/amr/ws_command', self._on_command, 10)

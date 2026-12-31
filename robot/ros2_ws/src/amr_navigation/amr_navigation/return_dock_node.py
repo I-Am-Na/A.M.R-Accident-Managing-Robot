@@ -7,6 +7,8 @@
 [입출력 계약]  - Input : /amr/ws_command(return_dock 등 계약 WS JSON), /amcl_pose, /dock_status
                - Output: /navigate_to_pose, /dock, /amr/mission_ack(RETURN_DOCK)
                ※ /amr/* 는 계약서에 없는 PC 내부 토픽 (팀 합의 필요)
+               ※ 로봇과 주고받는 이름은 앞에 '/'를 붙이지 않는다. 실행 시 로봇 이름을 주면
+                 /robot3/dock(R1), /robot11/dock(R2)처럼 앞에 붙는다 (main 순찰 노드와 같은 방식)
 [의존성/참고]  rclpy, nav2_msgs, irobot_create_msgs / 계약서 2장·3.1, SDD 3.1.1
                ※ SDD는 이 기능을 patrol_and_deploy_node에 배정. 둘이 동시에 처리하면 안 됨
 ===============================================================================
@@ -63,17 +65,18 @@ class ReturnDockNode(Node):
         # 명령과 보고는 유실되면 안 되므로 기본 RELIABLE QoS를 쓴다.
         self._ack_pub = self.create_publisher(String, '/amr/mission_ack', 10)
         self.create_subscription(String, '/amr/ws_command', self._on_command, 10)
+        # 로봇 연결 이름은 '/' 없이 쓴다. 실행 시 __ns:=/robot3 이면 /robot3/amcl_pose가 된다.
         # AMCL은 정지 중 새 위치를 내지 않으므로 마지막 값을 받도록 TRANSIENT_LOCAL을 쓴다.
         self.create_subscription(
-            PoseWithCovarianceStamped, '/amcl_pose', lambda _: self._core.on_localized(),
+            PoseWithCovarianceStamped, 'amcl_pose', lambda _: self._core.on_localized(),
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                        durability=DurabilityPolicy.TRANSIENT_LOCAL))
         # 계약서 2장: /dock_status는 BEST_EFFORT.
         self.create_subscription(
-            DockStatus, '/dock_status', lambda msg: self._core.on_dock_status(msg.is_docked),
+            DockStatus, 'dock_status', lambda msg: self._core.on_dock_status(msg.is_docked),
             QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
-        self._nav = ActionClient(self, NavigateToPose, '/navigate_to_pose')
-        self._dock = ActionClient(self, DockAction, '/dock')
+        self._nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self._dock = ActionClient(self, DockAction, 'dock')
         self.create_timer(0.1, self._on_timer)
 
     def _on_timer(self):
