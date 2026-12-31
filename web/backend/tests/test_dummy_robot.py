@@ -2,7 +2,7 @@
 ===============================================================================
 [파일 역할]    임시 PC 3에 더미 R1·R2를 연결해 계약과 저장을 검증합니다.
 [소속 파트]    web/backend/tests
-[핵심 로직]    독립 SQLite와 루프백 서버로 HTTP·WebSocket 왕복을 검증합니다.
+[핵심 로직]    독립 SQLite로 왕복·정지 복구·구독 폐기를 검증합니다.
 [입출력 계약]
   - Input: 더미 보고·운영자 요청·JPEG multipart
   - Output: WS 명령·관제 푸시·DB 이력 검증 결과
@@ -19,15 +19,19 @@ import socket
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import time
 import unittest
 from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
+from unittest.mock import AsyncMock, patch
 
+from fastapi import HTTPException
 from pydantic import ValidationError
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosedError, InvalidStatus
 
+from app.api import routes
 from app.ws.robot_test import MESSAGE
 from dummy_robot import ack, approach, incident, people, snapshot, telemetry
 
@@ -217,6 +221,90 @@ class DummyRobotTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.request("/api/events/" + initial_event)["safe_hold_active"])
             self.assertTrue(all(gap["end_time"] is not None for gap in self.request("/api/downtime")))
 
+    async def test_overlapping_holds_and_retry(self):
+        """다른 사건 정지는 유지하고, 부분 확인된 마지막 복구는 재시도할 수 있습니다."""
+        operator = self.request("/api/auth/login", CREDENTIALS)["operator_id"]
+        first = self.request("/api/events")[0]["event_id"]
+        second = self.request("/api/demo/events", {}, status=201)["event_id"]
+        def action(event):
+            return {"event_id": event, "operator_id": operator}
+
+        cookie = "; ".join(f"{c.name}={c.value}" for c in self.cookies)
+        async with (
+            connect(self.ws + "/ws/dashboard", additional_headers={"Cookie": cookie}) as ui,
+            connect(self.ws + "/ws/robot/R1", additional_headers=HEADERS) as r1,
+            connect(self.ws + "/ws/robot/R2", additional_headers=HEADERS) as r2,
+        ):
+            robots = (("R1", r1), ("R2", r2))
+            for event in (first, second):
+                self.request("/api/operator/safe-hold", action(event))
+                for _, link in robots:
+                    await self.expect(link, "safe_hold")
+
+            # 다른 사건 잠금이 남은 상태에서 전역 복구 명령을 받으면 다음 프레임 검사가 실패합니다.
+            other_held = self.request("/api/operator/recover", action(first))
+            self.assertNotIn("sent_to", other_held)
+            self.assertFalse(self.request("/api/events/" + first)["safe_hold_active"])
+            self.assertTrue(self.request("/api/events/" + second)["safe_hold_active"])
+            for robot, link in robots:
+                await link.send(json.dumps(telemetry(robot, "IDLE")))
+                await self.expect(ui, "robot_state_update")
+            self.request("/api/operator/start-patrol", {"operator_id": operator}, status=409)
+            for operation in ("evacuation-confirm", "handover"):
+                self.request("/api/operator/" + operation, action(first))
+            self.request("/api/operator/close", action(first), status=409)
+            self.assertEqual(self.request("/api/events/" + first)["resolution"], "OPEN")
+
+            await r1.send(json.dumps(incident()))
+            self.assertEqual((await self.expect(ui, "fsm_transition"))["state"], "SAFE_HOLD")
+            await r1.send(json.dumps(telemetry("R1", "SAFE_HOLD")))
+            await self.expect(ui, "robot_state_update")
+            self.assertEqual(len(self.request("/api/events")), 3)
+            await r2.send(json.dumps(telemetry("R2", "SAFE_HOLD")))
+            await self.expect(ui, "robot_state_update")
+            pending = asyncio.create_task(asyncio.to_thread(
+                self.request, "/api/operator/recover", action(second), status=409,
+            ))
+            for _, link in robots:
+                await self.expect(link, "recover_safe_hold")
+            await r1.send(json.dumps(telemetry("R1", "PRECHECK")))
+            await self.expect(ui, "robot_state_update")
+            await pending
+            self.assertTrue(self.request("/api/events/" + second)["safe_hold_active"])
+            self.assertTrue(all(gap["end_time"] is None for gap in self.request("/api/downtime")))
+
+            retry = asyncio.create_task(asyncio.to_thread(self.request, "/api/operator/recover", action(second)))
+            await self.expect(r2, "recover_safe_hold")
+            await r2.send(json.dumps(telemetry("R2", "PRECHECK")))
+            await self.expect(ui, "robot_state_update")
+            self.assertEqual((await retry)["sent_to"], ["R2"])
+            self.assertFalse(self.request("/api/events/" + second)["safe_hold_active"])
+            self.assertTrue(all(gap["end_time"] is not None for gap in self.request("/api/downtime")))
+
+    async def test_disconnect_and_revoked_dashboard(self):
+        """로봇 단절은 유효한 관제에 전달하고 폐기된 세션의 소켓은 닫습니다."""
+        self.request("/api/auth/login", CREDENTIALS)
+        cookie = "; ".join(f"{c.name}={c.value}" for c in self.cookies)
+        async with connect(self.ws + "/ws/dashboard", additional_headers={"Cookie": cookie}) as ui:
+            async with connect(self.ws + "/ws/robot/R1", additional_headers=HEADERS) as r1:
+                await r1.send(json.dumps(telemetry("R1", "IDLE")))
+                await self.expect(ui, "robot_state_update")
+            disconnected = await self.expect(ui, "robot_state_update")
+            self.assertEqual(disconnected["robot_id"], "R1")
+            self.assertIs(disconnected["connected"], False)
+
+            self.request("/api/auth/logout", {})
+            self.request("/api/auth/login", CREDENTIALS)
+            new_cookie = "; ".join(f"{c.name}={c.value}" for c in self.cookies)
+            async with (
+                connect(self.ws + "/ws/dashboard", additional_headers={"Cookie": new_cookie}) as new_ui,
+                connect(self.ws + "/ws/robot/R2", additional_headers=HEADERS) as r2,
+            ):
+                await r2.send(json.dumps(telemetry("R2", "IDLE")))
+                with self.assertRaises(ConnectionClosedError):
+                    await asyncio.wait_for(ui.recv(), timeout=3)
+                self.assertEqual((await self.expect(new_ui, "robot_state_update"))["robot_id"], "R2")
+
     async def test_reject_invalid_connections(self):
         """인증 없는 구독·로봇 연결과 경로 ID 위조를 거절합니다."""
         for path in ("/ws/dashboard", "/ws/robot/R1"):
@@ -227,3 +315,40 @@ class DummyRobotTest(unittest.IsolatedAsyncioTestCase):
             await r1.send(json.dumps(telemetry("R2", "IDLE")))
             with self.assertRaises(ConnectionClosedError):
                 await r1.recv()
+
+
+class RecoverySendTest(unittest.IsolatedAsyncioTestCase):
+    """일부 소켓에 전송하지 못한 경로의 재시도 상태를 검증합니다."""
+
+    async def test_partial_send_preserves_progress(self):
+        """R1 발행 성공과 R2 전송 실패 후 R2만 재시도합니다."""
+        data = routes.Action(event_id="EVT-TEST", operator_id="op_01")
+        robots = {robot: SimpleNamespace(state="SAFE_HOLD") for robot in routes.ROBOTS}
+        user = {"operator_id": data.operator_id}
+        recoveries = []
+
+        async def send(robot, _command):
+            if robot == "R1":
+                robots[robot].state = "PRECHECK"
+                return True
+            if sender.await_count == 2:
+                return False
+            robots[robot].state = "PRECHECK"
+            return True
+
+        def record_recovery(*args, **kwargs):
+            recoveries.append((args, kwargs))
+            return {"message": "복구"}
+
+        sender = AsyncMock(side_effect=send)
+        with patch.multiple(routes, telemetry=robots, recovery_sent=set(), send_robot=sender,
+                            recovery_holds=lambda _event: {data.event_id}, record_action=record_recovery):
+            with self.assertRaises(HTTPException) as failure:
+                await routes.recover_dummy(data, user)
+            self.assertEqual(failure.exception.status_code, 409)
+            self.assertEqual(routes.recovery_sent, {"R1"})
+            self.assertFalse(recoveries)
+            result = await routes.recover_dummy(data, user)
+            self.assertEqual(result["sent_to"], ["R2"])
+            self.assertEqual([call.args[0] for call in sender.await_args_list], ["R1", "R2", "R2"])
+            self.assertEqual(len(recoveries), 1)

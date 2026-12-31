@@ -1,14 +1,14 @@
 /**
  * [파일 역할]    관제 세션과 화면 상태를 관리하는 React 진입점입니다.
  * [소속 파트]    web/frontend
- * [핵심 로직]    인증 후 관제 데이터를 조회하고 조작 결과와 상세 재조회 오류를 각각 표시합니다.
+ * [핵심 로직]    인증 후 관제 데이터를 조회하고 알림·재시도를 반영하며, 조작과 조회 결과를 구분합니다.
  * [입출력 계약]
  *   - Input: 운영자 입력, 사건 선택, 조작 요청
  *   - Output: /api/auth, /api/events, /api/operator, /api/downtime
  * [의존성/참고]  React, React DOM, 인터페이스 계약 §3.3
  */
 
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ApiError, api} from './services/api';
 import {Dashboard} from './components/Dashboard';
@@ -55,8 +55,14 @@ function App() {
   const [notice, setNotice] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const pending = useRef(false);
+  const retryId = useRef<string | undefined>(undefined);
+  const [updateVersion, setUpdateVersion] = useState(0);
+  const handledVersion = useRef(0);
+  const onEventUpdate = useCallback(() => setUpdateVersion(version => version + 1), []);
 
   function clearSession() {
+    retryId.current = undefined;
+    handledVersion.current = updateVersion;
     setAccount(null);
     setEvents([]);
     setEvent(null);
@@ -82,16 +88,14 @@ function App() {
 
   async function refreshEvents(selected?: string) {
     const list = await api<EventSummary[]>('/api/events');
-    const id = list.some(item => item.event_id === selected) ? selected : list[0]?.event_id;
-    const detail = id ? await api<EventDetail>(eventUrl(id)) : null;
+    const id = list.find(item => item.event_id === selected)?.event_id ?? list[0]?.event_id;
+    await loadDetail(id);
     setEvents(list);
-    setEvent(detail);
   }
 
   async function openConsole(user: Operator) {
     setAccount(user);
-    await refreshEvents();
-    setDowntime(await api<Downtime[]>('/api/downtime'));
+    await reloadDetail(undefined, true);
   }
 
   useEffect(() => {
@@ -108,20 +112,35 @@ function App() {
     });
   }, []);
 
-  async function reloadActionDetail(id: string) {
+  /** 두 조회가 성공한 뒤에만 선택 사건과 공백을 동시에 갱신합니다. */
+  async function loadDetail(id?: string) {
+    const [detail, gaps] = await Promise.all([
+      id ? api<EventDetail>(eventUrl(id)) : Promise.resolve(null),
+      api<Downtime[]>('/api/downtime'),
+    ]);
+    setEvent(detail);
+    setDowntime(gaps);
+  }
+
+  async function reloadDetail(id?: string, includeList = false) {
     try {
-      const [detail, gaps] = await Promise.all([
-        api<EventDetail>(eventUrl(id)),
-        api<Downtime[]>('/api/downtime'),
-      ]);
-      setEvent(detail);
-      setDowntime(gaps);
+      if (includeList) await refreshEvents(id);
+      else await loadDetail(id);
+      retryId.current = undefined;
       setRefreshError('');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) throw error;
-      setRefreshError('사건 상세 또는 감시 공백을 불러오지 못했습니다.');
+      retryId.current = id;
+      setRefreshError('사건 또는 감시 공백을 불러오지 못했습니다.');
     }
   }
+
+  useEffect(() => {
+    if (!account || busy || pending.current || handledVersion.current === updateVersion) return;
+    // 조작 도중 수신된 알림은 놓치지 않고, 여러 알림은 마지막 버전까지 한 번에 조회합니다.
+    handledVersion.current = updateVersion;
+    run(() => reloadDetail(retryId.current ?? event?.event_id, true), {keepNotice: true});
+  }, [account, busy, event?.event_id, updateVersion]);
 
   function sendAction(action: OperatorAction) {
     if (!event || !account) return;
@@ -130,11 +149,11 @@ function App() {
       const result = await api<ActionResult>('/api/operator/' + action, {
         event_id: id, operator_id: account.operator_id, note: '',
       }).catch(async error => {
-        if (error instanceof ApiError && error.status === 409) await reloadActionDetail(id);
+        if (error instanceof ApiError && error.status === 409) await reloadDetail(id);
         throw error;
       });
       setNotice(result.message);
-      await reloadActionDetail(id);
+      await reloadDetail(id);
     });
   }
 
@@ -148,23 +167,19 @@ function App() {
     </header>
     {loading ? <main role="status">세션 확인 중</main> : account ? (
       <Dashboard demo={Boolean(account.demo)} event={event} events={events} downtime={downtime} busy={busy}
-        notice={notice} refreshError={refreshError} onAction={sendAction}
+        notice={notice} refreshError={refreshError} onAction={sendAction} onEventUpdate={onEventUpdate}
         onDemo={() => run(async () => {
           const result = await api<EventSummary>('/api/demo/events', {});
-          await refreshEvents(result.event_id);
-          setRefreshError('');
+          await reloadDetail(result.event_id, true);
         })}
-        onRetryDetail={() => { if (event) run(() => reloadActionDetail(event.event_id), {keepNotice: true}); }}
+        onRetryDetail={() => run(() => reloadDetail(retryId.current ?? event?.event_id, true), {keepNotice: true})}
         onStart={() => run(async () => {
           const result = await api<ActionResult>('/api/operator/start-patrol', {
             event_id: event?.event_id ?? null, operator_id: account.operator_id, note: '',
           });
           setNotice(result.message);
         })}
-        onSelect={id => run(async () => {
-          setEvent(await api<EventDetail>(eventUrl(id)));
-          setRefreshError('');
-        })} />
+        onSelect={id => run(() => reloadDetail(id))} />
     ) : <LoginForm busy={busy} error={notice} onLogin={data => run(async () => openConsole(await api<Operator>('/api/auth/login', data)))} />}
   </>;
 }

@@ -2,7 +2,7 @@
 ===============================================================================
 [파일 역할]    계약서 §3.1·3.2의 더미 로봇 왕복과 관제 푸시를 담당합니다.
 [소속 파트]    web/backend / 통합 테스트 모드
-[핵심 로직]    로컬 연결과 메시지를 검증하고, 모의 배치·회피·ACK를 처리합니다.
+[핵심 로직]    더미 보고와 관제 세션을 검증하고, 명령 중계와 상태·연결 종료를 알립니다.
 [입출력 계약]
   - Input: /ws/robot/{robot_id}, 테스트 전용 토큰
   - Output: 중앙 명령, /ws/dashboard 푸시, SQLite 사건 이력
@@ -10,6 +10,7 @@
 ===============================================================================
 """
 
+import asyncio
 import hmac
 import os
 import secrets
@@ -22,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.auth import operator
 from app.core.settings import DEMO
-from app.db.database import connect, now, record
+from app.db.database import connect, movement_blocked, now, record
 
 router = APIRouter()
 ROBOT_TEST = DEMO and os.environ.get("AMR_ROBOT_TEST") == "1"
@@ -107,6 +108,9 @@ robots: dict[str, WebSocket] = {}
 dashboard: dict[WebSocket, None] = {}
 telemetry: dict[str, Telemetry] = {}
 open_incidents: set[str] = set()
+movement_lock = asyncio.Lock()
+movement_paused = asyncio.Event()
+dashboard_push_lock = asyncio.Lock()
 
 
 def allow_dummy(connection):
@@ -130,12 +134,22 @@ async def send_robot(robot_id, payload):
 
 
 async def push(payload):
-    """접속 중인 관제 구독자에게 타입이 붙은 JSON을 보냅니다."""
-    for socket in tuple(dashboard):
-        try:
-            await socket.send_json(payload)
-        except (RuntimeError, OSError, WebSocketDisconnect):
-            dashboard.pop(socket, None)
+    """세션이 유효한 관제 구독자에게 타입이 붙은 JSON을 보냅니다."""
+    async with dashboard_push_lock:
+        for socket in tuple(dashboard):
+            try:
+                # 접속 후 로그인 갱신·로그아웃·만료가 생겨도 다음 푸시는 차단합니다.
+                await run_in_threadpool(operator, socket)
+                if socket in dashboard:
+                    await socket.send_json(payload)
+            except HTTPException:
+                dashboard.pop(socket, None)
+                try:
+                    await socket.close(code=1008)
+                except (RuntimeError, OSError, WebSocketDisconnect):
+                    pass
+            except (RuntimeError, OSError, WebSocketDisconnect):
+                dashboard.pop(socket, None)
 
 
 @router.websocket("/ws/dashboard")
@@ -191,27 +205,37 @@ async def handle_report(data):
         await push({**data.model_dump(mode="json"), "type": "robot_state_update"})
         return True
     if isinstance(data, Incident):
-        states = [telemetry.get(robot_id) for robot_id in ROBOTS]
-        if not all(states) or states[0].map_version != states[1].map_version:
-            return False
-        event_id = f"EVT-{datetime.now().strftime('%Y%m%d')}-{secrets.token_hex(4).upper()}"
-        await run_in_threadpool(store_report, data, event_id, states[0].map_version)
-        open_incidents.add(event_id)
-        # 테스트 트랙의 목표점입니다. 실제 경로 계획과 안전 검증은 별도입니다.
-        for target, role, offset in (("R1", "FRONT_SUPERVISOR", 0.5), ("R2", "REAR_GUARD", -2.0)):
-            pose = data.map_position.model_dump()
-            pose["x"] += offset
-            await send_robot(target, {"type": "dispatch_emergency", "event_id": event_id,
-                                      "target_robot": target, "role": role, "target_pose": pose,
-                                      "enable_warning": target == "R2"})
-        await push({"type": "fsm_transition", "event_id": event_id, "state": "EMERGENCY"})
+        async with movement_lock:
+            blocked = await run_in_threadpool(movement_blocked)
+            states = [telemetry.get(robot_id) for robot_id in ROBOTS]
+            if not all(states) or states[0].map_version != states[1].map_version:
+                return False
+            event_id = f"EVT-{datetime.now().strftime('%Y%m%d')}-{secrets.token_hex(4).upper()}"
+            await run_in_threadpool(store_report, data, event_id, states[0].map_version)
+            # 정지 중에도 사고 이력을 남기지만 목표와 이동 명령은 발행하지 않습니다.
+            if not blocked:
+                open_incidents.add(event_id)
+                # 테스트 트랙의 목표점입니다. 실제 경로 계획과 안전 검증은 별도입니다.
+                for target, role, offset in (("R1", "FRONT_SUPERVISOR", 0.5), ("R2", "REAR_GUARD", -2.0)):
+                    pose = data.map_position.model_dump()
+                    pose["x"] += offset
+                    await send_robot(target, {"type": "dispatch_emergency", "event_id": event_id,
+                                              "target_robot": target, "role": role, "target_pose": pose,
+                                              "enable_warning": target == "R2"})
+        await push({"type": "fsm_transition", "event_id": event_id,
+                    "state": "SAFE_HOLD" if blocked else "EMERGENCY"})
         return True
     if isinstance(data, EvadeSignal):
-        if data.robot_id != "R2" or data.event_id not in open_incidents:
+        if data.robot_id != "R2":
             return False
-        await send_robot("R1", {"type": "evade_command", "event_id": data.event_id,
-                                "timestamp": now(), "ttc_sec": data.ttc_sec,
-                                "action": "VERIFY_PERSON_AND_EVADE"})
+        if data.event_id not in open_incidents:
+            return False
+        async with movement_lock:
+            # 수동 정지와 겹친 회피는 전송하지 않습니다. 정상 회피는 DB 저장 전에 발행합니다.
+            if data.event_id in open_incidents and not movement_paused.is_set():
+                await send_robot("R1", {"type": "evade_command", "event_id": data.event_id,
+                                        "timestamp": now(), "ttc_sec": data.ttc_sec,
+                                        "action": "VERIFY_PERSON_AND_EVADE"})
     if isinstance(data, PersonCount):
         if data.robot_id != "R1" or data.is_unknown != (data.person_count is None):
             return False
@@ -243,3 +267,6 @@ async def robot_socket(socket: WebSocket, robot_id: str):
     finally:
         robots.pop(robot_id, None)
         telemetry.pop(robot_id, None)
+        # 관제에 같은 이벤트 종류로 최신 상태 무효화를 알립니다.
+        await push({"type": "robot_state_update", "robot_id": robot_id, "connected": False,
+                    "timestamp": now()})

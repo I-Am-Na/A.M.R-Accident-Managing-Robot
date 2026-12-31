@@ -43,13 +43,14 @@ cd web/frontend
 npm ci
 npm run build
 cd ../backend
-python3 -m venv .venv
+# Python 3.11 이상으로 가상환경을 생성합니다.
+python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 read -rsp '최초 운영자 비밀번호: ' AMR_OPERATOR_PASSWORD
 AMR_OPERATOR_PASSWORD="$AMR_OPERATOR_PASSWORD" .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-브라우저에서 `http://127.0.0.1:8000`을 엽니다. React 빌드는 TypeScript 타입 검사를 실행합니다. Node.js 20.19 이상 또는 22.12 이상을 사용합니다. 기본 DB 경로는 `web/backend/data/pc3.db`입니다. `AMR_DB`로 기존 DB의 절대 경로를 지정할 수 있으며, 기존 계정은 `.venv/bin/python -m app.core.reset_password operator`로 비밀번호를 재설정합니다.
+브라우저에서 `http://127.0.0.1:8000`을 엽니다. Python 3.12 이상을 사용 중이면 위 `python3.11`을 설치된 버전 명령으로 바꿉니다. React 빌드는 TypeScript 타입 검사를 실행합니다. Node.js 20.19 이상 또는 22.12 이상을 사용합니다. 기본 DB 경로는 `web/backend/data/pc3.db`입니다. `AMR_DB`로 기존 DB의 절대 경로를 지정할 수 있으며, 기존 계정은 `.venv/bin/python -m app.core.reset_password operator`로 비밀번호를 재설정합니다.
 
 빈 DB에서는 사건 목록이 비어 있습니다. 로봇 브릿지 연동 전에는 순찰 시작 요청을 거절합니다. 기존 사건의 수동 조작은 SQLite에 기록하며 로봇 실행 결과는 미확인으로 표시합니다.
 

@@ -1,7 +1,7 @@
 /**
  * [파일 역할]    인증된 운영자의 관제 패널과 사건 타임라인을 렌더링합니다.
  * [소속 파트]    web/frontend
- * [핵심 로직]    서버의 현재 정지 상태로 조작을 제어하고 상세 재조회를 제공합니다.
+ * [핵심 로직]    로봇 상태 구독과 연결 복구, 사건 알림 전달, 사건 이력·증빙 표시를 처리합니다.
  * [입출력 계약]
  *   - Input: 사건 요약·이력·증빙, 운영자·감시 공백
  *   - Output: 사건 선택과 운영자 조작 콜백
@@ -98,7 +98,7 @@ function CasePanels({demo, onDemo, event, events, busy, refreshError, onRetryDet
       </div>
       {refreshError && <div className="actions">
         <span role="status">{refreshError}</span>
-        <button disabled={busy} onClick={onRetryDetail}>상세 다시 불러오기</button>
+        <button disabled={busy} onClick={onRetryDetail}>관제 데이터 다시 불러오기</button>
       </div>}
     </section>
     <Timeline event={event} onEvidence={setEvidence} />
@@ -106,33 +106,55 @@ function CasePanels({demo, onDemo, event, events, busy, refreshError, onRetryDet
 }
 
 /** 실제 서버에서 조회한 사건 좌표·타임라인·감시 공백을 표시합니다. */
-export function Dashboard({downtime, onStart, notice, ...caseProps}: CaseProps & {
+export function Dashboard({downtime, onStart, onEventUpdate, notice, ...caseProps}: CaseProps & {
   downtime: Downtime[];
   onStart: () => void;
+  onEventUpdate: () => void;
   notice: string;
 }) {
   const {busy, demo, event} = caseProps;
   const [robotStates, setRobotStates] = useState<Partial<Record<'R1' | 'R2', string>>>({});
+  const [socketClosed, setSocketClosed] = useState(false);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
   useEffect(() => {
     if (!demo) return;
     const url = new URL('/ws/dashboard', window.location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(url);
+    socket.onopen = () => {
+      // 연결이 끊긴 사이에 누락된 사건과 증빙을 REST로 보충합니다.
+      if (connectionAttempt > 0) onEventUpdate();
+    };
     socket.onmessage = frame => {
       const report = JSON.parse(frame.data);
-      if (report.type !== 'robot_state_update' || typeof report.state !== 'string' ||
-          (report.robot_id !== 'R1' && report.robot_id !== 'R2')) return;
+      if (report.type === 'fsm_transition' || report.type === 'alert_snapshot') {
+        if (typeof report.event_id === 'string') onEventUpdate();
+        return;
+      }
+      if (report.type !== 'robot_state_update' || (report.robot_id !== 'R1' && report.robot_id !== 'R2')) return;
       const robot: 'R1' | 'R2' = report.robot_id;
-      const state: string = report.state;
-      setRobotStates(states => states[robot] === state ? states : {...states, [robot]: state});
+      const state: unknown = report.state;
+      if (report.connected === false) {
+        setRobotStates(states => {
+          const next = {...states};
+          delete next[robot];
+          return next;
+        });
+      } else if (typeof state === 'string') {
+        setRobotStates(states => states[robot] === state ? states : {...states, [robot]: state});
+      }
     };
-    socket.onclose = () => setRobotStates({});
+    socket.onclose = () => {
+      setRobotStates({});
+      setSocketClosed(true);
+    };
     return () => {
+      socket.onopen = null;
       socket.onmessage = null;
       socket.onclose = null;
       socket.close();
     };
-  }, [demo]);
+  }, [demo, connectionAttempt, onEventUpdate]);
   const stateLabel: Record<string, string> = {
     IDLE: '출동 대기', PATROL: '순찰 중', PRECHECK: '출동 전 점검', SAFE_HOLD: '안전 정지',
   };
@@ -145,6 +167,10 @@ export function Dashboard({downtime, onStart, notice, ...caseProps}: CaseProps &
       <div className="robot"><strong>R1</strong> 전방 감독 <small>· 도메인 3</small><p>{status('R1')}</p></div>
       <div className="robot"><strong>R2</strong> 후방 경계 <small>· 도메인 4</small><p>{status('R2')}</p></div>
     </section>
+    {demo && socketClosed && <button onClick={() => {
+      setSocketClosed(false);
+      setConnectionAttempt(attempt => attempt + 1);
+    }}>상태 구독 다시 연결</button>}
     <section className="panel patrol" aria-label="순찰 제어">
       <div className="heading">
         <div><h2>순찰 제어</h2><small>R1·R2가 모두 출동 대기 상태일 때 시작할 수 있습니다.</small></div>
