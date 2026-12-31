@@ -18,7 +18,7 @@ web/
 │   │   ├── db/           # SQLite STRICT/WAL 연결, schema.sql, Repository
 │   │   └── mock_119/     # [2단계] 모의 119 (로컬 격리, 실제 외부 송신 0건)
 │   └── tests/            # API/WS/FSM 단위·통합 테스트
-└── frontend/             # 관제 대시보드 웹 UI (React + Vite)
+└── frontend/             # 관제 대시보드 웹 UI (React + TypeScript + Vite)
     └── src/
         ├── components/   # 인증 바, 상단 상태바, SLAM 지도 뷰, 실시간 영상/스냅샷, 통제 패널, 이력 탭
         ├── hooks/        # WebSocket/인증 커스텀 훅
@@ -49,6 +49,9 @@ read -rsp '최초 운영자 비밀번호: ' AMR_OPERATOR_PASSWORD
 AMR_OPERATOR_PASSWORD="$AMR_OPERATOR_PASSWORD" .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-브라우저에서 `http://127.0.0.1:8000`을 엽니다. React 빌드는 Node.js 20.19 이상 또는 22.12 이상을 사용합니다. 기본 DB 경로는 `web/backend/data/pc3.db`입니다. `AMR_DB`로 기존 DB의 절대 경로를 지정할 수 있으며, 기존 계정은 `.venv/bin/python -m app.core.reset_password operator`로 비밀번호를 재설정합니다.
+브라우저에서 `http://127.0.0.1:8000`을 엽니다. React 빌드는 TypeScript 타입 검사를 실행합니다. Node.js 20.19 이상 또는 22.12 이상을 사용합니다. 기본 DB 경로는 `web/backend/data/pc3.db`입니다. `AMR_DB`로 기존 DB의 절대 경로를 지정할 수 있으며, 기존 계정은 `.venv/bin/python -m app.core.reset_password operator`로 비밀번호를 재설정합니다.
 
 빈 DB에서는 사건 목록이 비어 있습니다. 로봇 브릿지 연동 전에는 순찰 시작 요청을 거절합니다. 기존 사건의 수동 조작은 SQLite에 기록하며 로봇 실행 결과는 미확인으로 표시합니다.
+
+
+기존 DB를 처음 열 때 서버가 `events.operator_id` 외래키를 적용합니다. 존재하지 않는 운영자를 가리키는 사건이 있으면 변경을 롤백하고 시작을 중단합니다. 수동 `SAFE_HOLD`는 PC 3 관제 기준으로 R1·R2 감시 공백을 시작하며, 마지막 수동 정지를 해제할 때 종료 시각을 기록합니다.

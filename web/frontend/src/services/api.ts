@@ -8,8 +8,15 @@
  * [의존성/참고]  Fetch API, 인터페이스 계약 §3.3
  */
 
+/** HTTP 상태를 유지해 인증 실패와 조회 실패를 구분합니다. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 /** 본문이 있으면 POST, 없으면 GET으로 요청합니다. */
-export async function api(url, body) {
+export async function api<Result>(url: string, body?: object): Promise<Result> {
   const response = await fetch(url, body === undefined ? {} : {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -17,9 +24,9 @@ export async function api(url, body) {
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw Object.assign(
-      new Error(typeof error.detail === 'string' ? error.detail : '요청을 처리할 수 없습니다.'),
-      {status: response.status},
+    throw new ApiError(
+      typeof error.detail === 'string' ? error.detail : '요청을 처리할 수 없습니다.',
+      response.status,
     );
   }
   return response.json();

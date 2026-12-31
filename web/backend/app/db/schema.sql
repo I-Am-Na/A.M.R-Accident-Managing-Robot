@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS events (
     warning_status    TEXT NOT NULL DEFAULT 'UNKNOWN',
     person_count      INTEGER CHECK (person_count BETWEEN 0 AND 5),
     evacuation_status TEXT NOT NULL DEFAULT 'PENDING',
-    operator_id       TEXT,
+    operator_id       TEXT REFERENCES operators(operator_id),
     approval_time     TEXT,
     resolution        TEXT NOT NULL DEFAULT 'OPEN',
     CHECK ((map_x IS NULL AND map_y IS NULL AND map_yaw IS NULL)
