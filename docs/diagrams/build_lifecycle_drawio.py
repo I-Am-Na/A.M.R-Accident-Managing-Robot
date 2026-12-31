@@ -130,12 +130,25 @@ class MonochromeDrawio:
                 p = cells[p].attrib.get("parent", "1")
             return (x, y)
 
-        def anchor(box, ref_pt):
+        def parse_style(style_str: str) -> dict[str, str]:
+            res = {}
+            for part in style_str.split(";"):
+                if "=" in part:
+                    k, v = part.split("=", 1)
+                    res[k.strip()] = v.strip()
+            return res
+
+        def resolve_port(box, ref_pt, st: dict[str, str], kx: str, ky: str):
+            if kx in st and ky in st:
+                px = box[0] + float(st[kx]) * (box[2] - box[0])
+                py = box[1] + float(st[ky]) * (box[3] - box[1])
+                side = "H" if st[kx] in ("0", "1") else "V"
+                return (px, py), side
             cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
             dx, dy = ref_pt[0] - cx, ref_pt[1] - cy
             if abs(dx) >= abs(dy):
-                return (box[2], cy) if dx >= 0 else (box[0], cy)
-            return (cx, box[3]) if dy >= 0 else (cx, box[1])
+                return ((box[2], cy) if dx >= 0 else (box[0], cy)), "H"
+            return ((cx, box[3]) if dy >= 0 else (cx, box[1])), "V"
 
         leaf_boxes = {}
         for cid, c in cells.items():
@@ -145,10 +158,12 @@ class MonochromeDrawio:
                 leaf_boxes[cid] = abs_box(cid)
 
         node_hits = []
+        all_segs = []
         edges = [c for c in cells_list if c.attrib.get("edge") == "1"]
         for c in edges:
             eid = c.attrib["id"]
             src, tgt = c.attrib["source"], c.attrib["target"]
+            st = parse_style(c.attrib.get("style", ""))
             sb, tb = abs_box(src), abs_box(tgt)
             scx, scy = (sb[0] + sb[2]) / 2, (sb[1] + sb[3]) / 2
             tcx, tcy = (tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2
@@ -157,18 +172,18 @@ class MonochromeDrawio:
             pox, poy = parent_offset(c.attrib.get("parent", "1"))
             wps = [(float(pt.attrib["x"]) + pox, float(pt.attrib["y"]) + poy) for pt in arr.findall("mxPoint")] if arr is not None else []
             if wps:
-                p0 = anchor(sb, wps[0])
-                pn = anchor(tb, wps[-1])
+                p0, s0 = resolve_port(sb, wps[0], st, "exitX", "exitY")
+                pn, sn = resolve_port(tb, wps[-1], st, "entryX", "entryY")
                 pts = [p0]
                 if abs(p0[0] - wps[0][0]) > 1 and abs(p0[1] - wps[0][1]) > 1:
-                    pts.append((wps[0][0], p0[1]))
+                    pts.append((wps[0][0], p0[1]) if s0 == "H" else (p0[0], wps[0][1]))
                 pts.extend(wps)
                 if abs(wps[-1][0] - pn[0]) > 1 and abs(wps[-1][1] - pn[1]) > 1:
-                    pts.append((wps[-1][0], pn[1]))
+                    pts.append((wps[-1][0], pn[1]) if sn == "H" else (pn[0], wps[-1][1]))
                 pts.append(pn)
             else:
-                p0 = anchor(sb, (tcx, tcy))
-                pn = anchor(tb, (scx, scy))
+                p0, _ = resolve_port(sb, (tcx, tcy), st, "exitX", "exitY")
+                pn, _ = resolve_port(tb, (scx, scy), st, "entryX", "entryY")
                 if abs(p0[1] - pn[1]) < 15:
                     mid_y = (p0[1] + pn[1]) / 2
                     pts = [(p0[0], mid_y), (pn[0], mid_y)]
@@ -184,6 +199,7 @@ class MonochromeDrawio:
                 x2, y2 = pts[i + 1]
                 if abs(x1 - x2) < 0.5 and abs(y1 - y2) < 0.5:
                     continue
+                all_segs.append((eid, (x1, y1), (x2, y2)))
                 for nid, (bx0, by0, bx1, by1) in leaf_boxes.items():
                     if nid in (src, tgt):
                         continue
@@ -196,11 +212,31 @@ class MonochromeDrawio:
                         if bx0 + 2 < x1 < bx1 - 2 and by > by0 + 2 and ty < by1 - 2:
                             node_hits.append((eid, nid, f"V x={x1:.0f} y=[{ty:.0f},{by:.0f}]"))
 
+        collinear_overlaps = []
+        for i in range(len(all_segs)):
+            e1, (x1, y1), (x2, y2) = all_segs[i]
+            h1, v1 = abs(y1 - y2) < 1.0, abs(x1 - x2) < 1.0
+            for j in range(i + 1, len(all_segs)):
+                e2, (x3, y3), (x4, y4) = all_segs[j]
+                if e1 == e2:
+                    continue
+                h2, v2 = abs(y3 - y4) < 1.0, abs(x3 - x4) < 1.0
+                if h1 and h2 and abs(y1 - y3) < 5.0:
+                    lo, hi = max(min(x1, x2), min(x3, x4)), min(max(x1, x2), max(x3, x4))
+                    if hi - lo > 4.0:
+                        collinear_overlaps.append((e1, e2, f"H y={y1:.0f}/{y3:.0f} x=[{lo:.0f},{hi:.0f}]"))
+                if v1 and v2 and abs(x1 - x3) < 5.0:
+                    lo, hi = max(min(y1, y2), min(y3, y4)), min(max(y1, y2), max(y3, y4))
+                    if hi - lo > 4.0:
+                        collinear_overlaps.append((e1, e2, f"V x={x1:.0f}/{x3:.0f} y=[{lo:.0f},{hi:.0f}]"))
+
         print(f"Saved: {out_path} ({len(cells_list)} cells, {len(edges)} edges)")
         print(f"Audit -> Missing diamond branches: {len(missing_dia)} {missing_dia}")
-        print(f"Geometry -> Node crossings: {len(node_hits)}")
+        print(f"Geometry -> Node crossings: {len(node_hits)} | Collinear overlaps: {len(collinear_overlaps)}")
         for h in node_hits[:20]:
             print("  [NODE HIT]", h)
+        for o in collinear_overlaps[:20]:
+            print("  [OVERLAP]", o)
 
 
 # Monochrome Styles
@@ -256,10 +292,10 @@ def build_nav2_stack(d: MonochromeDrawio, prefix: str, parent: str, x: int, y: i
     d.e(f"e_{prefix}_mp", f"{prefix}_ms", f"{prefix}_am", "/map", parent=nid)
     d.e(f"e_{prefix}_tf", f"{prefix}_am", f"{prefix}_bt", "TF·pose", parent=nid, waypoints=[(418, 112), (86, 112)])
     d.e(f"e_{prefix}_pl", f"{prefix}_bt", f"{prefix}_pl", "경로요청", parent=nid)
-    d.e(f"e_{prefix}_bh", f"{prefix}_bt", f"{prefix}_bh", "복구요청", dashed=True, parent=nid, waypoints=[(86, 218), (419, 218)])
+    d.e(f"e_{prefix}_bh", f"{prefix}_bt", f"{prefix}_bh", "복구요청", dashed=True, parent=nid, waypoints=[(86, 218), (398, 218)], extra="entryX=0.35;entryY=1;")
     d.e(f"e_{prefix}_pt", f"{prefix}_pl", f"{prefix}_ct", "Path", parent=nid)
     d.e(f"e_{prefix}_cv", f"{prefix}_ct", f"{prefix}_vs", "/cmd_vel_nav", parent=nid)
-    d.e(f"e_{prefix}_bv", f"{prefix}_bh", f"{prefix}_vs", "/cmd_vel_nav", dashed=True, parent=nid, waypoints=[(419, 352)])
+    d.e(f"e_{prefix}_bv", f"{prefix}_bh", f"{prefix}_vs", "/cmd_vel_nav", dashed=True, parent=nid, waypoints=[(440, 352)], extra="exitX=0.65;exitY=1;")
     d.e(f"e_{prefix}_sm", f"{prefix}_vs", f"{prefix}_cm", "/cmd_vel_smoothed", parent=nid)
 
 
@@ -289,12 +325,12 @@ def build_tb4_zone(d: MonochromeDrawio, zid: str, title: str, prefix: str, x: in
     d.v(f"{prefix}_c3_sns", "상태 발행 (Pub)<br><small>/odom (Odometry) · /battery_state (BatteryState)<br>/dock_status (DockStatus)</small>", 12, 38, 336, 62, S_BOX, parent=f"{prefix}_c3")
     d.v(f"{prefix}_c3_drv", "주행 · 긴급정지 구동 (Sub)<br><small>/cmd_vel (geometry_msgs/Twist · 정지=0.0)</small>", 12, 112, 336, 52, S_BOX_B, parent=f"{prefix}_c3")
     d.v(f"{prefix}_c3_dck", "자동 도킹 액션 (Action Server)<br><small>/dock (Dock) · /undock (Undock)</small>", 12, 176, 336, 48, S_BOX, parent=f"{prefix}_c3")
-    d.v(f"{prefix}_c3_aud", "음향 출력 (Sub)<br><small>/cmd_audio (irobot_create_msgs/AudioNoteVector)</small>", 12, 234, 336, 44, S_BOX, parent=f"{prefix}_c3")
+    d.v(f"{prefix}_c3_aud", "부저 음향 출력 (Sub)<br><small>/cmd_audio (WARN 유도·비프 / EVAC 사이렌)</small>", 12, 234, 336, 44, S_BOX_B, parent=f"{prefix}_c3")
 
     # Core Node 2: turtlebot4_bringup (핵심 브링업 노드)
     bu_y = 1000 if is_r1 else 930
     d.v(f"{prefix}_bu", "★ turtlebot4_bringup 노드 (핵심 ② · RPi4 브링업)", 20, bu_y, 360, 210, S_TB_CORE, parent=zid)
-    d.v(f"{prefix}_bu_hmi", "turtlebot4_node (HMI 화면 · LED · 버튼)<br><small>Sub: /hmi/display/message · /hmi/led<br>현장 대피 안내 / 후방 경고 / 대체 시각 경고</small>", 12, 40, 336, 74, S_BOX_B, parent=f"{prefix}_bu")
+    d.v(f"{prefix}_bu_hmi", "turtlebot4_node (HMI · 1단계 OLED/LED 제외)<br><small>선택: /hmi/display/message · /hmi/led<br>현장 경고는 create3 부저 + PC 3 UI 대체</small>", 12, 40, 336, 74, S_BOX_S, parent=f"{prefix}_bu")
     d.v(f"{prefix}_bu_tf", "robot_state_publisher (URDF TF 트리)<br><small>Pub: /tf · /tf_static (base_link → lidar · camera)</small>", 12, 128, 336, 64, S_BOX, parent=f"{prefix}_bu")
 
 
@@ -359,10 +395,10 @@ def build():
     # 4. 사건 타임라인 & 공백 이력
     d.v("ui_sec_tl", "사건 타임라인 · 감시 공백 이력 (GET /api/events/{id} · GET /api/downtime)", 16, 534, 668, 210, S_UI_SEC, parent="ui_browser")
     d.v("ui_tl_rows",
-        "• 사고 감지(R1) → R1 전방 · R2 후방 배치 → R2 후방 경고 시작<br>"
+        "• 사고 감지(R1) → R1 전방 · R2 후방 배치 → R1 인원확인·부저 대피유도 / R2 후방 부저 경고<br>"
+        "• 위험 접근 시(≤0.5s) 긴급 사이렌 격상 · R1 잔여 인원 재확인·자체 회피<br>"
         "• 증빙 사진 열기 (event_snapshots.jpeg 조회)<br>"
-        "• 대피 확인 → 인계 기록 → 종료 승인 (operator_id · approval_time 기록)<br>"
-        "• 로봇 복귀·도킹 완료 및 감시 공백(downtime_logs) 이력 조회",
+        "• 대피 확인 → 인계 기록 → 종료 승인 (operator_id · approval_time) · 공백 이력 조회",
         14, 34, 640, 160, "rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9CA3AF;align=left;spacingLeft=12;fontSize=10.5;fontColor=#111827;", parent="ui_sec_tl")
 
     # UI 버튼 → API 송수신 허브
@@ -405,7 +441,7 @@ def build():
     # Row 0-Right: 중앙 통신 허브 · 사고 확정 · 회피 선중계
     d.v("p3_ws", "중앙 WS 허브 (/ws/robot/{id})<br><small>JSON telemetry · mission_ack 수신</small>", 482, 54, 340, 56, S_BOX_B, parent="z_pc3")
     d.v("p3_inc", "사고 확정 · event_id 발급<br><small>R1 전방 / R2 후방(2m) 목표 생성</small>", 482, 132, 340, 58, S_BOX_B, parent="z_pc3")
-    d.v("p3_rel", "회피 신호 최우선 선중계 (≤0.5s)<br><small>DB 대기 없이 R2→R1 즉시 포워딩</small>", 482, 208, 340, 58, S_BOX_B, parent="z_pc3")
+    d.v("p3_rel", "회피 신호 최우선 선중계 (≤0.5s)<br><small>DB 대기 없이 R2→R1 긴급 사이렌·회피 중계</small>", 482, 208, 340, 58, S_BOX_B, parent="z_pc3")
 
     # Row 1: 순찰 시작 게이트 (인증 통과 후 진입)
     d.v("p3_d_st", "점검 통과<br>(대기 중)?", 24, 294, 122, 66, S_DIA, parent="z_pc3")
@@ -492,25 +528,25 @@ def build():
     d.e("edb_0", "db_op", "db_ev", "FK(op)", parent="g_db", waypoints=[(298, 150)])
     d.e("edb_1", "db_ev", "db_hist", "1:0..N", parent="g_db")
     d.e("edb_2", "db_hist", "db_snap", "1:0..1", parent="g_db")
-    d.e("edb_3", "db_dn", "db_ev", "선택FK", dashed=True, parent="g_db", waypoints=[(153, 280), (380, 280)])
+    d.e("edb_3", "db_dn", "db_ev", "선택FK", dashed=True, parent="g_db", waypoints=[(153, 280), (379, 280)], extra="entryX=0.22;entryY=1;")
     d.e("edb_4", "db_ev", "db_view", "사건요약", parent="g_db")
     d.e("edb_5", "db_snap", "db_view", "대표증빙", parent="g_db")
 
     # PC3 Internal Edges (DB IN on right x=846..900, DB OUT on left x=8..14!)
     d.e("ep3_st", "p3_d_st", "p3_st_tx", "예", parent="z_pc3")
-    d.e("ep3_st_n", "p3_d_st", "p3_st_no", "아니오", dashed=True, parent="z_pc3", waypoints=[(85, 374), (549, 374)])
+    d.e("ep3_st_n", "p3_d_st", "p3_st_no", "아니오", dashed=True, parent="z_pc3", waypoints=[(85, 368), (549, 368)])
     d.e("ep3_1", "p3_ws", "p3_inc", "사고신호", parent="z_pc3")
-    d.e("ep3_2", "p3_inc", "g_db", "INSERT events·history", parent="z_pc3", waypoints=[(852, 161), (852, 1712), (560, 1712)])
-    d.e("ep3_3", "p3_rel", "g_db", "비동기 UPDATE", dashed=True, parent="z_pc3", waypoints=[(870, 237), (870, 1722), (620, 1722)])
+    d.e("ep3_2", "p3_inc", "g_db", "INSERT events·history", parent="z_pc3", waypoints=[(852, 155), (852, 1712), (562, 1712)], extra="exitX=1;exitY=0.40;entryX=0.59;entryY=0;")
+    d.e("ep3_3", "p3_rel", "g_db", "비동기 UPDATE", dashed=True, parent="z_pc3", waypoints=[(870, 237), (870, 1722), (617, 1722)], extra="exitX=1;exitY=0.50;entryX=0.65;entryY=0;")
     d.e("ep3_4", "op_d_evac", "op_evac_ok", "예", parent="g_op")
-    d.e("ep3_5", "op_d_evac", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 122), (10, 122), (10, 562)])
+    d.e("ep3_5", "op_d_evac", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 122), (10, 122), (10, 556)], extra="entryX=0;entryY=0.16;")
     d.e("ep3_6", "op_d_hand", "op_hand_ok", "예", parent="g_op")
-    d.e("ep3_7", "op_d_hand", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 244), (20, 244), (20, 576)])
+    d.e("ep3_7", "op_d_hand", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 244), (20, 244), (20, 570)], extra="entryX=0;entryY=0.38;")
     d.e("ep3_8", "op_d_cls", "op_cls_ok", "예", parent="g_op")
-    d.e("ep3_9", "op_d_cls", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 372), (30, 372), (30, 590)])
+    d.e("ep3_9", "op_d_cls", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 372), (30, 372), (30, 583)], extra="entryX=0;entryY=0.60;")
     d.e("ep3_10", "op_d_ack", "op_done", "예", parent="g_op")
-    d.e("ep3_11", "op_d_ack", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 502), (40, 502), (40, 604)])
-    d.e("ep3_12", "g_op", "g_db", "승인 UPDATE/INSERT", parent="z_pc3", waypoints=[(888, 708), (888, 1732), (680, 1732)])
+    d.e("ep3_11", "op_d_ack", "op_rej", "아니오", dashed=True, parent="g_op", waypoints=[(115, 512), (40, 512), (40, 598)], extra="entryX=0;entryY=0.84;")
+    d.e("ep3_12", "g_op", "g_db", "승인 UPDATE/INSERT", parent="z_pc3", waypoints=[(888, 657), (888, 1732), (681, 1732)], extra="exitX=1;exitY=0.42;entryX=0.72;entryY=0;")
     d.e("ep3_16", "p3_d_evid", "p3_evid_ok", "예", parent="g_media")
     d.e("ep3_17", "p3_d_evid", "p3_evid_no", "아니오", dashed=True, parent="g_media", waypoints=[(98, 220), (650, 220)])
     d.e("ep3_18", "p3_d_hb", "p3_hold_tx", "예", parent="g_hold")
@@ -518,9 +554,9 @@ def build():
     d.e("ep3_19", "p3_hold_tx", "p3_d_hack", "", parent="g_hold")
     d.e("ep3_20", "p3_d_hack", "p3_hack_ok", "예", parent="g_hold", waypoints=[(567, 184), (196, 184)])
     d.e("ep3_21", "p3_d_hack", "p3_hack_no", "아니오", dashed=True, parent="g_hold", waypoints=[(660, 78), (660, 238)])
-    d.e("ep3_22", "p3_hack_ok", "g_db", "INSERT downtime", dashed=True, parent="z_pc3", waypoints=[(196, 1620), (834, 1620), (834, 1702), (460, 1702)])
+    d.e("ep3_22", "p3_hack_ok", "g_db", "INSERT downtime", dashed=True, parent="z_pc3", waypoints=[(196, 1620), (834, 1620), (834, 1702), (462, 1702)], extra="entryX=0.48;entryY=0;")
     # DB OUT arrows inside PC3 (showing where DB data flows!)
-    d.e("ep3_db_auth", "g_db", "g_auth", "SELECT operators", parent="z_pc3", waypoints=[(8, 1900), (8, 160)])
+    d.e("ep3_db_auth", "g_db", "g_auth", "SELECT operators", parent="z_pc3", waypoints=[(8, 1903), (8, 160)], extra="exitX=0;exitY=0.16;")
     d.e("ep3_db_evid", "g_db", "p3_evid_ok", "SELECT jpeg BLOB", parent="z_pc3", waypoints=[(908, 2060), (908, 1176), (382, 1176)])
 
     # ==========================================================================
@@ -557,13 +593,13 @@ def build():
     d.v("v1_d_ok", "정상 근거<br>충분한가?", 422, 120, 112, 62, S_DIA, parent="g_v1")
     d.v("v1_ok_n", "판단 보류(안전정지)<br>재확인 요청", 224, 128, 152, 46, S_BOX_S, parent="g_v1")
     d.v("v1_ok_y", "정상 정체 확정<br>순찰·감시 유지", 580, 128, 152, 46, S_BOX_S, parent="g_v1")
-    d.v("v1_jud", "사고 판정 (V09)<br><small>정차·차단 분석</small>", 580, 40, 152, 52, S_BOX_B, parent="g_v1")
-    d.v("v1_det", "객체 탐지·추적 (RT-DETR+ByteTrack)<br><small>/robot1/vision/metric_tracks</small>", 792, 38, 290, 54, S_BOX, parent="g_v1")
+    d.v("v1_jud", "사고 판정 (V09)<br><small>접촉·방향이상 + 차로차단</small>", 580, 40, 152, 52, S_BOX_B, parent="g_v1")
+    d.v("v1_det", "객체 탐지·ID유지 (RT-DETRv2-S+ByteTrack)<br><small>/robot1/vision/metric_tracks</small>", 792, 38, 290, 54, S_BOX, parent="g_v1")
     d.v("v1_roi", "승인 의미지도 (road_observation)<br><small>/robot1/vision/road_observation</small>", 792, 118, 290, 52, S_BOX, parent="g_v1")
     d.v("v1_s2", "[2단계 점선] 평시 택1: 포트홀·차선(이현상) / 인원추적(김혜윤) / 이상주행 ViT(송세진) — 비상 시 즉시 중단", 16, 192, 1066, 32, S_SUB_DASH, parent="g_v1")
 
-    d.e("ev1_1", "v1_det", "v1_jud", "tracks", parent="g_v1")
-    d.e("ev1_1b", "v1_roi", "v1_jud", "ROI", parent="g_v1", waypoints=[(760, 144), (760, 78)])
+    d.e("ev1_1", "v1_det", "v1_jud", "tracks", parent="g_v1", extra="entryX=1;entryY=0.35;")
+    d.e("ev1_1b", "v1_roi", "v1_jud", "ROI", parent="g_v1", waypoints=[(760, 144), (760, 79)], extra="entryX=1;entryY=0.75;")
     d.e("ev1_2", "v1_jud", "v1_d_acc", "", parent="g_v1")
     d.e("ev1_3", "v1_d_acc", "v1_d_ok", "아니오", parent="g_v1")
     d.e("ev1_3y", "v1_d_ok", "v1_ok_y", "예", parent="g_v1")
@@ -575,18 +611,18 @@ def build():
     d.v("g_dep1", "② R1 전방 배치 실행 (Action /navigate_to_pose)", 20, 468, 572, 224, S_SUB, parent="z_pc1")
     d.v("d1_go", "전방 배치 목표 수신<br><small>순찰 취소 → Nav2 전달</small>", 16, 52, 156, 56, S_BOX_B, parent="g_dep1")
     d.v("d1_arr", "전방 위치<br>도착했나?", 206, 44, 114, 72, S_DIA, parent="g_dep1")
-    d.v("d1_ack", "배치 완료 보고<br><small>WS mission_ack</small>", 356, 52, 198, 56, S_BOX_B, parent="g_dep1")
+    d.v("d1_ack", "배치 완료 보고 (WARN)<br><small>WS mission_ack → 즉시 유도</small>", 356, 52, 198, 56, S_BOX_B, parent="g_dep1")
     d.v("d1_re", "길 막힘 시 다른 경로 재시도 (20초 초과 시 실패 보고 · SAFE_HOLD)", 16, 152, 538, 46, S_BOX, parent="g_dep1")
 
     d.e("ed1_1", "d1_go", "d1_arr", "", parent="g_dep1")
     d.e("ed1_2", "d1_arr", "d1_ack", "예", parent="g_dep1")
     d.e("ed1_3", "d1_arr", "d1_re", "아니오(막힘)", dashed=True, parent="g_dep1")
 
-    d.v("g_ev1", "③ R1 인원 확인 · 대피 안내 · 자체 회피 (V10·V11)", 20, 718, 572, 230, S_SUB, parent="z_pc1")
-    d.v("e1_rx", "회피 명령 수신<br><small>현장 인원수 확인</small>", 16, 52, 130, 56, S_BOX, parent="g_ev1")
+    d.v("g_ev1", "③ R1 인원 확인 · 부저 대피 유도(WARN) · 긴급 사이렌/회피(EVAC)", 20, 718, 572, 230, S_SUB, parent="z_pc1")
+    d.v("e1_rx", "배치(WARN) /<br>회피(EVAC) 진입", 16, 52, 130, 56, S_BOX, parent="g_ev1")
     d.v("e1_d", "인원·경로<br>안전한가?", 168, 44, 108, 72, S_DIA, parent="g_ev1")
-    d.v("e1_go", "대피 음성·화면 안내<br>&amp; 로봇 자체 회피", 298, 52, 136, 56, S_BOX_B, parent="g_ev1")
-    d.v("e1_tx", "인원·사진 보고<br><small>WS+REST</small>", 456, 52, 100, 56, S_BOX_B, parent="g_ev1")
+    d.v("e1_go", "WARN: 부저 유도알림음<br>EVAC: 사이렌·자체회피", 298, 52, 136, 56, S_BOX_B, parent="g_ev1")
+    d.v("e1_tx", "인원·사진 보고<br><small>1차+재확인</small>", 456, 52, 100, 56, S_BOX_B, parent="g_ev1")
     d.v("e1_blk", "인식 불명 / 경로 위험 시 → 위험 방향 안내 차단 · 안전 정지 후 재확인", 16, 156, 540, 50, S_BOX, parent="g_ev1")
 
     d.e("ee1_1", "e1_rx", "e1_d", "", parent="g_ev1")
@@ -596,7 +632,8 @@ def build():
 
     # 9-node Nav2 Stack (PC 1)
     build_nav2_stack(d, "n1", "z_pc1", 616, 468, "Nav2 (R1 자율주행 · 9개 개별 노드)")
-    d.e("e_d1_n1", "d1_ack", "n1_bt", "/navigate_to_pose", parent="z_pc1", waypoints=[(604, 548), (604, 635)])
+    d.e("e_d1_n1", "d1_ack", "n1_bt", "/navigate_to_pose", parent="z_pc1", waypoints=[(606, 540), (606, 635)], extra="exitX=1;exitY=0.35;")
+    d.e("e_d1_ev1", "d1_ack", "e1_rx", "즉시 인원·유도", parent="z_pc1", waypoints=[(596, 562), (596, 704), (101, 704)], extra="exitX=1;exitY=0.75;entryX=0.5;entryY=0;")
 
     # Row 4: R1 복귀·충전 도킹
     d.v("g_ret1", "④ R1 종료 승인 후 안전 복귀 &amp; 자동 도킹 (Action /dock)", 20, 986, 1100, 200, S_SUB, parent="z_pc1")
@@ -618,7 +655,7 @@ def build():
     d.v("fs1_d", "긴급정지 · 단절<br>위험 저전압?", 18, 42, 152, 72, S_DIA, parent="g_fs1")
     d.v("fs1_no", "정상 감시 유지", 18, 156, 152, 46, S_BOX_S, parent="g_fs1")
     d.v("fs1_can", "Nav2 Goal 취소<br>&amp; 신규 이동 차단", 220, 50, 186, 56, S_BOX_B, parent="g_fs1")
-    d.v("fs1_stp", "Pub /cmd_vel = 0.0<br>+ /hmi 대체 경고", 458, 50, 200, 56, S_BOX_B, parent="g_fs1")
+    d.v("fs1_stp", "Pub /cmd_vel = 0.0<br>+ PC 3 UI 긴급 알림", 458, 50, 200, 56, S_BOX_B, parent="g_fs1")
     d.v("fs1_ack", "정지 완료 보고 (WS)<br><small>담당자 복구 대기</small>", 716, 50, 340, 56, S_BOX, parent="g_fs1")
     d.v("fs1_bat", "평시 순찰 중 배터리 부족 감지 (/battery_state) → 순찰 중단 · /dock 자동 복귀 + 감시 공백(CHARGING) 기록", 220, 156, 836, 46, S_BOX, parent="g_fs1")
 
@@ -664,10 +701,10 @@ def build():
     d.e("ed2_3", "d2_arr", "d2_re", "아니오(막힘)", dashed=True, parent="g_dep2")
 
     d.v("g_v2", "② R2 후방 경고 유지 &amp; 접근 위험 추적 (RT-DETR · ByteTrack · TTC/TTE)", 20, 462, 572, 232, S_SUB, parent="z_pc2")
-    d.v("v2_ev", "회피 신호 전송<br><small>WS+REST 최우선</small>", 16, 52, 122, 56, S_BOX_B, parent="g_v2")
+    d.v("v2_ev", "회피 신호·사이렌<br><small>WS 최우선(≤0.5s)</small>", 16, 52, 122, 56, S_BOX_B, parent="g_v2")
     d.v("v2_d", "비정상 접근<br>위험한가?", 162, 44, 110, 72, S_DIA, parent="g_v2")
     d.v("v2_trk", "접근 차량 추적<br><small>TTC≤3s·TTE≤5.5s</small>", 296, 52, 130, 56, S_BOX, parent="g_v2")
-    d.v("v2_wrn", "후방 경고 유지<br><small>/cmd_audio·HMI</small>", 448, 52, 110, 56, S_BOX_B, parent="g_v2")
+    d.v("v2_wrn", "후방 부저 경고<br><small>WARN비프/EVAC사이렌</small>", 448, 52, 110, 56, S_BOX_B, parent="g_v2")
     d.v("v2_ok", "정상 감속 시 → 후방 경고·감시 유지  |  인식 불명 시 → 경고 유지·안전 정지", 16, 156, 542, 50, S_BOX, parent="g_v2")
 
     d.e("ev2_1", "v2_wrn", "v2_trk", "", parent="g_v2")
@@ -699,7 +736,7 @@ def build():
     d.v("fs2_d", "긴급정지 · 단절<br>위험 저전압?", 18, 42, 152, 72, S_DIA, parent="g_fs2")
     d.v("fs2_no", "정상 감시 유지", 18, 156, 152, 46, S_BOX_S, parent="g_fs2")
     d.v("fs2_can", "Nav2 Goal 취소<br>&amp; 신규 이동 차단", 220, 50, 186, 56, S_BOX_B, parent="g_fs2")
-    d.v("fs2_stp", "Pub /cmd_vel = 0.0<br>+ /hmi 대체 경고", 458, 50, 200, 56, S_BOX_B, parent="g_fs2")
+    d.v("fs2_stp", "Pub /cmd_vel = 0.0<br>+ PC 3 UI 긴급 알림", 458, 50, 200, 56, S_BOX_B, parent="g_fs2")
     d.v("fs2_ack", "정지 완료 보고 (WS)<br><small>담당자 복구 대기</small>", 716, 50, 340, 56, S_BOX, parent="g_fs2")
     d.v("fs2_bat", "평시 순찰 중 배터리 부족 감지 (/battery_state) → 순찰 중단 · /dock 자동 복귀 + 감시 공백(CHARGING) 기록", 220, 156, 836, 46, S_BOX, parent="g_fs2")
 
@@ -726,32 +763,32 @@ def build():
     d.e("x_ui_evac", "p_evac", "op_d_evac", "[REST JSON] /evacuation-confirm", waypoints=[(890, 1147), (890, 558)])
     d.e("x_ui_hand", "p_hand", "op_d_hand", "[REST JSON] /handover", waypoints=[(918, 1211), (918, 680)])
     d.e("x_ui_cls", "p_close", "op_d_cls", "[REST JSON] /close", waypoints=[(946, 1275), (946, 806)])
-    d.e("x_p3_ui_ok", "op_done", "p_tl_ok", "[REST 200 JSON] 처리 결과", waypoints=[(1552, 984), (974, 984), (974, 1358)])
-    d.e("x_p3_ui_err", "op_rej", "p_tl_err", "[REST 401/403/409] 거절·미확인", dashed=True, waypoints=[(1002, 1063), (1002, 1432)])
+    d.e("x_p3_ui_ok", "op_done", "p_tl_ok", "[REST 200 JSON] 처리 결과", waypoints=[(1552, 982), (974, 982), (974, 1358)])
+    d.e("x_p3_ui_err", "op_rej", "p_tl_err", "[REST 401/403/409] 거절·미확인", dashed=True, waypoints=[(1270, 1108), (1002, 1108), (1002, 1432)], extra="exitX=0.15;exitY=1;")
     d.e("x_ui_vid", "p_vid", "p3_vid", "[HTTP MJPEG] GET /stream/{id}", waypoints=[(1030, 1507), (1030, 1219)])
     d.e("x_ui_evid", "p_evid", "p3_d_evid", "[REST JPEG] GET /snapshots/{id}", waypoints=[(1058, 1571), (1058, 1316)])
     d.e("x_ui_hold", "p_hold", "p3_d_hb", "[REST JSON] /operator/safe-hold", dashed=True, waypoints=[(1086, 1639), (1086, 1492)])
     # DB OUT -> UI (GET /api/events · GET /api/downtime)
-    d.e("x_db_ui_rd", "g_db", "p_db_rd", "[REST JSON] GET /api/events · /downtime<br>(VIEW · history · downtime 조회)", waypoints=[(1086, 2260), (1086, 1721)])
+    d.e("x_db_ui_rd", "g_db", "p_db_rd", "[REST JSON] GET /api/events · /downtime<br>(VIEW · history · downtime 조회)", waypoints=[(1086, 2257), (1086, 1721)], extra="exitX=0;exitY=0.42;")
 
     # --- Corridor 2 (x = 2080 .. 2520, 440px) : PC 3 <-> PC 1 / PC 2 ---
     # 16 unique x lanes (24px apart): 2104 .. 2464
-    d.e("x_p3_st1", "p3_st_tx", "r1_d_st", "[WS JSON] start_patrol (R1)", waypoints=[(1409, 468), (2104, 468), (2104, 146), (2883, 146)])
-    d.e("x_p3_st2", "p3_st_tx", "r2_d_st", "[WS JSON] start_patrol (R2)", waypoints=[(1450, 478), (2128, 478), (2128, 1670), (2883, 1670)])
-    d.e("x_tel1", "r1_pat", "p3_ws", "[WS JSON] telemetry (R1 0.2s)", waypoints=[(3458, 136), (2152, 136), (2152, 170)])
-    d.e("x_tel2", "r2_pat", "p3_ws", "[WS JSON] telemetry (R2 0.2s)", waypoints=[(3458, 1658), (2176, 1658), (2176, 184)])
-    d.e("x_v1_inc", "v1_tx", "p3_inc", "[WS+REST multipart] incident + JPEG", waypoints=[(2200, 374), (2200, 244)])
-    d.e("x_p3_dp1", "p3_inc", "d1_go", "[WS JSON] dispatch_emergency (R1)", waypoints=[(2224, 260), (2224, 644)])
-    d.e("x_p3_dp2", "p3_inc", "d2_go", "[WS JSON] dispatch_emergency (R2)", waypoints=[(2248, 274), (2248, 1914)])
-    d.e("x_v2_ev", "v2_ev", "p3_rel", "[WS JSON] evade_signal (R2 ≤0.5s)", waypoints=[(2272, 2162), (2272, 326)])
-    d.e("x_p3_ev", "p3_rel", "e1_rx", "[WS JSON] evade_command (→R1)", waypoints=[(2296, 344), (2296, 894)])
+    d.e("x_p3_st1", "p3_st_tx", "r1_d_st", "[WS JSON] start_patrol (R1)", waypoints=[(1378, 374), (2104, 374), (2104, 146), (2883, 146)], extra="exitX=0.35;exitY=0;")
+    d.e("x_p3_st2", "p3_st_tx", "r2_d_st", "[WS JSON] start_patrol (R2)", waypoints=[(1451, 384), (2128, 384), (2128, 1670), (2883, 1670)], extra="exitX=0.70;exitY=0;")
+    d.e("x_tel1", "r1_pat", "p3_ws", "[WS JSON] telemetry (R1 0.2s)", waypoints=[(3458, 136), (2152, 136), (2152, 167)], extra="entryX=1;entryY=0.30;")
+    d.e("x_tel2", "r2_pat", "p3_ws", "[WS JSON] telemetry (R2 0.2s)", waypoints=[(3458, 1658), (2176, 1658), (2176, 189)], extra="entryX=1;entryY=0.70;")
+    d.e("x_v1_inc", "v1_tx", "p3_inc", "[WS+REST multipart] incident + JPEG", waypoints=[(2200, 374), (2200, 240)], extra="entryX=1;entryY=0.20;")
+    d.e("x_p3_dp1", "p3_inc", "d1_go", "[WS JSON] dispatch_emergency (R1)", waypoints=[(2224, 264), (2224, 644)], extra="exitX=1;exitY=0.62;")
+    d.e("x_p3_dp2", "p3_inc", "d2_go", "[WS JSON] dispatch_emergency (R2)", waypoints=[(2248, 277), (2248, 1914)], extra="exitX=1;exitY=0.84;")
+    d.e("x_v2_ev", "v2_ev", "p3_rel", "[WS JSON] evade_signal (R2 ≤0.5s)", waypoints=[(2272, 2162), (2272, 317)], extra="entryX=1;entryY=0.22;")
+    d.e("x_p3_ev", "p3_rel", "e1_rx", "[WS JSON] evade_command (→R1)", waypoints=[(2296, 349), (2296, 894)], extra="exitX=1;exitY=0.78;")
     d.e("x_e1_cnt", "e1_tx", "g_db", "[WS+REST] person_count + JPEG", waypoints=[(3124, 894), (3124, 1062), (2320, 1062), (2320, 2140)])
-    d.e("x_p3_rt1", "op_cls_ok", "rt1_cmd", "[WS JSON] return_dock (R1)", waypoints=[(2344, 800), (2344, 1153)])
-    d.e("x_p3_rt2", "op_cls_ok", "rt2_cmd", "[WS JSON] return_dock (R2)", waypoints=[(2368, 816), (2368, 2419)])
-    d.e("x_rt_ack1", "rt1_ack", "op_d_ack", "[WS JSON] mission_ack (R1)", waypoints=[(3212, 1300), (2392, 1300), (2392, 876), (1259, 876)])
-    d.e("x_rt_ack2", "rt2_ack", "op_d_ack", "[WS JSON] mission_ack (R2)", waypoints=[(3212, 2560), (2416, 2560), (2416, 888), (1259, 888)])
-    d.e("x_p3_hd1", "p3_hold_tx", "fs1_d", "[WS JSON] safe_hold (R1)", dashed=True, waypoints=[(1481, 1554), (2440, 1554), (2440, 1390)])
-    d.e("x_p3_hd2", "p3_hold_tx", "fs2_d", "[WS JSON] safe_hold (R2)", dashed=True, waypoints=[(1481, 1568), (2464, 1568), (2464, 2654)])
+    d.e("x_p3_rt1", "op_cls_ok", "rt1_cmd", "[WS JSON] return_dock (R1)", waypoints=[(2344, 796), (2344, 1153)], extra="exitX=1;exitY=0.30;")
+    d.e("x_p3_rt2", "op_cls_ok", "rt2_cmd", "[WS JSON] return_dock (R2)", waypoints=[(2368, 817), (2368, 2419)], extra="exitX=1;exitY=0.72;")
+    d.e("x_rt_ack1", "rt1_ack", "op_d_ack", "[WS JSON] mission_ack (R1)", waypoints=[(3212, 1300), (2392, 1300), (2392, 872), (1238, 872)], extra="entryX=0.35;entryY=0;")
+    d.e("x_rt_ack2", "rt2_ack", "op_d_ack", "[WS JSON] mission_ack (R2)", waypoints=[(3212, 2560), (2416, 2560), (2416, 886), (1284, 886)], extra="entryX=0.68;entryY=0;")
+    d.e("x_p3_hd1", "p3_hold_tx", "fs1_d", "[WS JSON] safe_hold (R1)", dashed=True, waypoints=[(1450, 1552), (2440, 1552), (2440, 1390)], extra="exitX=0.35;exitY=1;")
+    d.e("x_p3_hd2", "p3_hold_tx", "fs2_d", "[WS JSON] safe_hold (R2)", dashed=True, waypoints=[(1519, 1568), (2464, 1568), (2464, 2654)], extra="exitX=0.68;exitY=1;")
 
     # --- Corridor 3 (x = 3660 .. 3980, 320px) : PC 1 <-> AMR 1 & PC 2 <-> AMR 2 (ROS 2 DDS) ---
     # Unique x lanes in Corridor 3: 3710, 3760, 3810, 3860, 3910
@@ -761,7 +798,7 @@ def build():
     d.e("x_r1_sns", "tb1_c3_sns", "r1_pat", "[ROS2 Topic] /odom · /battery_state · /dock_status", waypoints=[(3760, 825), (3760, 195)])
     d.e("x_r1_drv", "n1_cm", "tb1_c3_drv", "[ROS2 Topic] /cmd_vel<br>(geometry_msgs/Twist)", waypoints=[(3810, 1000), (3810, 894)])
     d.e("x_r1_dck", "r1_end", "tb1_c3_dck", "[ROS2 Action] /dock · /undock<br>(irobot_create_msgs/action)", waypoints=[(3860, 1153), (3860, 956)])
-    d.e("x_r1_aud", "fs1_ack", "tb1_bu_hmi", "[ROS2 Topic] /cmd_vel=0 · /cmd_audio · /hmi/*", dashed=True, waypoints=[(3910, 1390), (3910, 1173)])
+    d.e("x_r1_aud", "fs1_ack", "tb1_c3_aud", "[ROS2 Topic] /cmd_vel=0 · /cmd_audio<br>(WARN 유도 / EVAC 사이렌)", dashed=True, waypoints=[(3910, 1390), (3910, 1012)])
 
     # R2 <-> AMR 2 (DOMAIN 4)
     d.e("x_r2_lid", "tb2_lid_b", "n2_am", "[ROS2 Topic] /scan<br>(sensor_msgs/LaserScan)", waypoints=[(3710, 1921), (3710, 1899)])
@@ -769,7 +806,7 @@ def build():
     d.e("x_r2_sns", "tb2_c3_sns", "r2_pat", "[ROS2 Topic] /odom · /battery_state · /dock_status", waypoints=[(3810, 2289), (3810, 1719)])
     d.e("x_r2_drv", "n2_cm", "tb2_c3_drv", "[ROS2 Topic] /cmd_vel<br>(geometry_msgs/Twist)", waypoints=[(3860, 2270), (3860, 2358)])
     d.e("x_r2_dck", "r2_end", "tb2_c3_dck", "[ROS2 Action] /dock · /undock<br>(irobot_create_msgs/action)", waypoints=[(3910, 2419), (3910, 2420)])
-    d.e("x_r2_aud", "fs2_ack", "tb2_bu_hmi", "[ROS2 Topic] /cmd_vel=0 · /cmd_audio · /hmi/*", dashed=True, waypoints=[(3944, 2654), (3944, 2627)])
+    d.e("x_r2_aud", "fs2_ack", "tb2_c3_aud", "[ROS2 Topic] /cmd_vel=0 · /cmd_audio<br>(WARN 비프 / EVAC 사이렌)", dashed=True, waypoints=[(3944, 2654), (3944, 2476)])
 
     repo_root = Path(__file__).resolve().parents[2]
     d.save_and_verify(repo_root / "docs" / "diagrams" / "amr_lifecycle_architecture.drawio")
