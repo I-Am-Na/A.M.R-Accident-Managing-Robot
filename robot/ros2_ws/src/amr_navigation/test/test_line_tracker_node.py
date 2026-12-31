@@ -97,3 +97,20 @@ def test_sparse_images_correct_amcl(tmp_path, context):
     assert fixed.position.x == pytest.approx(2.0, abs=0.01)
     assert fixed.position.y == pytest.approx(-0.30, abs=0.015)
     assert 2 * math.atan2(fixed.orientation.z, fixed.orientation.w) == pytest.approx(0, abs=0.02)
+
+
+@pytest.mark.parametrize('camera, info', [
+    ('image', '/robot11/camera_info'),
+    ('image/compressed', '/robot11/camera_info'),
+    ('/image', '/camera_info'),
+    ('oakd/rgb/image_raw/compressed', '/robot11/oakd/rgb/camera_info'),
+])
+def test_camera_info_topic(tmp_path, context, camera, info):
+    """상대 이름에는 네임스페이스가 붙고, 절대 이름은 그대로여야 한다."""
+    path = tmp_path / 'semantic_map.json'
+    path.write_text(json.dumps({'shoulder': {'red_lines': [[[0, 0], [6, 0]]]}}))
+    tracker = LineTrackerNode(context=context, namespace='robot11', parameter_overrides=[
+        Parameter('semantic_map', value=str(path)), Parameter('camera_topic', value=camera)])
+    topics = [s.topic_name for s in tracker.subscriptions]
+    tracker.destroy_node()
+    assert info in topics

@@ -177,7 +177,10 @@ class LineTrackerNode(Node):
 
         camera = self.declare_parameter('camera_topic', 'oakd/rgb/image_raw/compressed').value
         # 카메라 드라이버는 같은 폴더에 camera_info를 낸다(oakd/rgb/camera_info).
-        self._info_topic = camera.removesuffix('/compressed').rpartition('/')[0] + '/camera_info'
+        # 구분자까지 그대로 옮겨, 'image'처럼 폴더가 없는 상대 이름에 '/'가 붙어 절대 이름이
+        # 되는 일을 막는다. 절대 이름이 되면 네임스페이스(robot11)가 빠져 받지 못한다.
+        folder, slash, _ = camera.removesuffix('/compressed').rpartition('/')
+        self._info_topic = f'{folder}{slash}camera_info'
         self.create_subscription(
             CameraInfo, self._info_topic, self._on_info, qos_profile_sensor_data)
         # 밀린 영상으로 옛 위치를 고치지 않도록 가장 최근 한 장만 받는다. 카메라는 BEST_EFFORT다.

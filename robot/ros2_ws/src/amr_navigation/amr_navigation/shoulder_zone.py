@@ -79,11 +79,29 @@ class ShoulderZone:
     def fits_robot(self, x, y):
         """중심뿐 아니라 로봇 몸체 전체가 갓길 선을 넘지 않으면 True."""
         cell = self.cell(x, y)
-        return cell is not None and self._distance[cell] * self.resolution >= ROBOT_RADIUS
+        if cell is None or not self.allowed[cell]:
+            return False
+        # 칸 중심끼리의 거리(_distance)로 보면 선까지의 여유가 한 칸 가까이 부풀려진다. 몸체가
+        # 닿을 수 있는 금지 칸마다 좌표에서 칸의 가장 가까운 테두리까지를 직접 잰다.
+        reach = math.ceil(ROBOT_RADIUS / self.resolution) + 1
+        # 지도 바깥도 금지로 봐야 하므로 한 칸 밖까지 포함해 자른다.
+        rows = np.arange(max(cell[0] - reach, -1), min(cell[0] + reach, self.allowed.shape[0]) + 1)
+        cols = np.arange(max(cell[1] - reach, -1), min(cell[1] + reach, self.allowed.shape[1]) + 1)
+        blocked = ~np.pad(self.allowed, 1, constant_values=False)[np.ix_(rows + 1, cols + 1)]
+        half = self.resolution / 2
+        dy = np.abs(self.origin[1] + rows * self.resolution + half - y) - half
+        dx = np.abs(self.origin[0] + cols * self.resolution + half - x) - half
+        gap = np.hypot(dy.clip(0)[:, None], dx.clip(0)[None])
+        return not (blocked & (gap < ROBOT_RADIUS)).any()
 
     def has_room_for_robot(self):
-        """로봇이 들어갈 자리가 구간에 한 곳이라도 있으면 True."""
-        return bool((self._distance * self.resolution >= ROBOT_RADIUS).any())
+        """
+        로봇이 들어갈 자리가 구간에 한 곳이라도 있으면 True.
+
+        칸 중심에서 금지 칸의 테두리까지는 중심끼리의 거리보다 최대 반 대각선(0.71칸) 짧다.
+        그만큼 빼서, 실제로 들어가지 않는 폭을 통과시키는 일이 없게 한다.
+        """
+        return bool(((self._distance - math.sqrt(0.5)) * self.resolution >= ROBOT_RADIUS).any())
 
 
 def _load_free_cells(yaml_path):

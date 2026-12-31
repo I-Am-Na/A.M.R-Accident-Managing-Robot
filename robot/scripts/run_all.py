@@ -4,7 +4,7 @@
 [파일 역할]    갓길 주행에 필요한 프로그램을 순서대로 한꺼번에 켜고, 한꺼번에 끈다.
 [소속 파트]    robot
 [핵심 로직]    1) 환경/중복 실행 검사 -> 2) (sim) Gazebo, (real) PC 탐색 서버
-               -> 3) 정지 도구 -> 4) (real) 도킹 중이면 자동으로 도크에서 나옴 -> 센서 확인
+               -> 3) 정지 도구 -> 4) (real) 도킹 중이면 자동으로 도크에서 나옴(정지하면 r까지 대기) -> 센서 확인
                -> 5) 위치 추정 + RViz(실기는 시작 위치 자동 지정) -> 6) 갓길 주행(준비 안 되면 재시작) + 카메라
                -> 7) 종료 시 정지 먼저
 [입출력 계약]  - Input : sim | real, 키보드 Enter(정지), p(순찰 후 도킹), r(정지 해제),
@@ -44,6 +44,8 @@ OPTIONAL = ('RViz', '카메라')
 # 보통 5초 안에 준비된다. 실제 로봇의 무선 지연을 고려해 여유를 둔 값이다.
 START_TIMEOUT = 40.0
 START_ATTEMPTS = 5
+# 정지 도구가 정지 확인을 거둬들일 때 내는 문구(stop_robot.py와 같아야 한다).
+STOP_LOST = ('다시 움직입니다', '정지를 확인할 수 없습니다')
 # 기록에 이 문구들이 모두 나와야 준비된 것으로 본다. (한 줄에 함께 있어야 하는 단어 묶음)
 LOCALIZATION_READY = [('lifecycle_manager_localization', 'Managed nodes are active')]
 NAV_READY = [('lifecycle_manager_navigation', 'Managed nodes are active'),
@@ -71,6 +73,8 @@ class Runner:
         self.programs = {}
         self.nav_ready = False
         self.patrol_call = None
+        self.undock_call = None
+        self.closing = False
         self.log_offset = 0
         self.stop_ready = False
         self.stop_requested = False
@@ -148,14 +152,25 @@ class Runner:
         tool = self.programs.get('정지 도구')
         if tool and tool.poll() is None and not self.stop_requested:
             self.stop_requested = True
-            # 정지 직전에 누른 순찰 요청이 뒤늦게 도착해 출발시키는 일을 막는다.
-            if self.patrol_call:
-                kill_group(self.patrol_call, signal.SIGKILL)
-            os.write(tool.stdin.fileno(), b'\n')
+            try:
+                os.write(tool.stdin.fileno(), b'\n')
+            except BrokenPipeError:
+                # 방금 꺼진 경우다. 여기서 죽지 않아야 나머지 종료 절차가 이어진다.
+                say('[주의] 정지 도구가 꺼져 정지 명령을 보내지 못했습니다. 로봇을 직접 멈추세요.')
+            # 정지 직전에 누른 순찰·언도킹 요청이 뒤늦게 도착해 출발시키는 일을 막는다. 이미
+            # 시작된 언도킹은 정지 도구가 취소한다.
+            self.kill_calls()
+
+    def kill_calls(self):
+        """로봇을 움직이게 하는 요청(순찰, 언도킹)을 보내는 중이면 끊는다."""
+        for call in (self.patrol_call, self.undock_call):
+            if call:
+                kill_group(call, signal.SIGKILL)
 
     def request_patrol(self):
         """순찰을 요청한다. 결과는 주행 노드의 기록으로 화면에 나온다."""
-        if not self.nav_ready:
+        # 정지를 푸는 동안에는 새 정지 도구가 아직 연결 전이라, 출발하면 멈출 수 없다.
+        if not (self.nav_ready and self.stop_ready):
             say('아직 준비 중입니다. 준비 완료가 나온 뒤에 누르세요.')
         elif self.stop_requested:
             say('정지 중입니다. r + Enter로 정지를 푼 뒤에 누르세요.')
@@ -201,10 +216,13 @@ class Runner:
                 data = b''
             if not data:
                 self._stdin_open = False
+            elif self.closing:
+                pass  # 종료 중에 r이나 p로 정지가 풀리거나 다시 출발하면 안 된다.
             elif data.strip() == b'r' and self.stop_requested:
                 self.terminate('정지 도구')
                 self.start_stop_tool()
-                say('정지를 풀었습니다. 새 목표를 찍거나 p를 누르면 다시 움직입니다.')
+                say('정지를 풀었습니다.' + (
+                    ' 새 목표를 찍거나 p를 누르면 다시 움직입니다.' if self.nav_ready else ''))
                 return
             elif data.strip() == b'p':
                 self.request_patrol()
@@ -214,7 +232,10 @@ class Runner:
             text = os.read(tool.stdout.fileno(), 4096).decode(errors='replace')
             say(text, end='')
             self.stop_ready |= '준비됨' in text
-            self.stop_confirmed |= '멈춤 확인' in text
+            # 한 번에 여러 줄이 올 수 있어 마지막에 나온 쪽을 최신 상태로 본다.
+            stopped, lost = text.rfind('멈춤 확인'), max(map(text.rfind, STOP_LOST))
+            if stopped != lost:
+                self.stop_confirmed = stopped > lost
         if self.nav_ready:
             self.show_nav_log()
         for name, program in list(self.programs.items()):
@@ -241,15 +262,27 @@ class Runner:
             kill_group(probe, signal.SIGKILL)
 
     def undock(self):
-        """도킹 중이면 도크에서 나온다(실기 전용). 이미 나와 있으면 움직이지 않는다."""
-        tool = self.spawn(['python3', '-u', SCRIPTS / 'undock.py', self.robot],
-                          stdin=subprocess.DEVNULL)
-        try:
-            while tool.poll() is None:
+        """
+        도킹 중이면 도크에서 나온다(실기 전용). 이미 나와 있으면 움직이지 않는다.
+
+        도중에 정지하면 시작을 끝내지 않고 기다린다. 다른 때의 정지와 똑같이 r + Enter로 풀면
+        3초 예고부터 다시 한다. 정지가 아닌 이유로 실패하면 SystemExit으로 끝낸다.
+        """
+        while True:
+            self.undock_call = self.spawn(
+                ['python3', '-u', SCRIPTS / 'undock.py', self.robot], stdin=subprocess.DEVNULL)
+            try:
+                while self.undock_call.poll() is None and not self.stop_requested:
+                    self.pump()
+            finally:
+                kill_group(self.undock_call, signal.SIGKILL)
+            code, self.undock_call = self.undock_call.wait(), None
+            if not self.stop_requested:
+                break
+            say('도크에서 나오는 것을 멈췄습니다. r + Enter = 이어서 시작 | Ctrl+C = 전체 종료')
+            while self.stop_requested:
                 self.pump()
-        finally:
-            kill_group(tool, signal.SIGKILL)
-        if tool.returncode != 0:
+        if code != 0:
             raise SystemExit('도크에서 나오지 못해 끝냅니다. 로봇 상태를 확인하고 다시 실행하세요.')
 
     def set_initial_pose(self):
@@ -361,24 +394,31 @@ class Runner:
 
     def shutdown(self):
         """정지 -> 주행 프로그램 종료 -> 정지 도구 종료 순서로 끝낸다."""
+        # 정지를 보내기 전에 켜야, 아래에서 기다리는 동안 눌린 r이나 p가 무시된다.
+        self.closing = True
         say('\n정지 후 종료하는 중')
-        if self.patrol_call:
-            kill_group(self.patrol_call, signal.SIGKILL)
-        if self.stop_ready:
-            self.request_stop()
-            deadline = time.monotonic() + 2
-            while not self.stop_confirmed and time.monotonic() < deadline:
-                try:
-                    self.pump()
-                except SystemExit as error:
-                    say(error)
-            if not self.stop_confirmed:
-                say('[주의] 정지를 확인하지 못했습니다. 로봇을 직접 확인하세요.')
-        # 정지 도구는 Nav2가 완전히 꺼질 때까지 속도 0을 보내야 하므로 뒤로 미룬다.
-        last = [n for n in ('정지 도구', 'Gazebo', '탐색 서버') if n in self.programs]
-        for name in [n for n in reversed(self.programs) if n not in last] + last:
-            self.terminate(name)
-        say('모두 종료했습니다.')
+        try:
+            self.kill_calls()
+            if self.stop_ready:
+                self.request_stop()
+                deadline = time.monotonic() + 2
+                while True:
+                    # 이미 정지 중이었어도 한 번은 읽어, 그사이 다시 움직였는지 확인한다.
+                    try:
+                        self.pump()
+                    except SystemExit as error:
+                        say(error)
+                    if self.stop_confirmed or time.monotonic() >= deadline:
+                        break
+                if not self.stop_confirmed:
+                    say('[주의] 정지를 확인하지 못했습니다. 로봇을 직접 확인하세요.')
+        finally:
+            # 정지 과정에서 어떤 오류가 나도 주행 프로그램이 혼자 남아 돌면 안 된다.
+            # 정지 도구는 Nav2가 완전히 꺼질 때까지 속도 0을 보내야 하므로 뒤로 미룬다.
+            last = [n for n in ('정지 도구', 'Gazebo', '탐색 서버') if n in self.programs]
+            for name in [n for n in reversed(self.programs) if n not in last] + last:
+                self.terminate(name)
+            say('모두 종료했습니다.')
 
 
 def kill_group(program, sig):

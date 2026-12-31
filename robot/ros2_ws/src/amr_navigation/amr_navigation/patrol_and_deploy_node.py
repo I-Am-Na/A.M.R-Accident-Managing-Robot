@@ -5,7 +5,7 @@
                (비상 배치·복귀는 아직 없음. send_shoulder_goal()을 재사용할 것)
 [소속 파트]    robot
 [핵심 로직]    1) 금지구역 지도 수신 -> 2) 현재 위치/목표가 갓길 안인지 검사
-               -> 3) navigate_to_pose 전송 -> 4) 이탈 시 목표 취소
+               -> 3) navigate_to_pose 전송(회전 중이면 끝난 뒤) -> 4) 이탈 시 목표 취소
                순찰: 정해진 지점을 순서대로(반시계 방향) 도는 것이 최우선이다.
                -> 5) 모서리에서 다음 방향으로 회전하고, 카메라 보정이 끝나면 전진.
                선이 안 보여도 잠시 기다린 뒤 지점을 향해 계속 간다
@@ -80,6 +80,9 @@ MIN_SPIN = math.radians(2)
 MAX_EXTRA_TURNS = 3
 # 90도 회전은 4초쯤 걸린다. 바퀴가 헛도는 등으로 이 시간(초)을 넘기면 실패로 본다.
 SPIN_TIMEOUT = 10.0
+# 회전 취소를 기다리는 여유(초). 회전은 SPIN_TIMEOUT이면 스스로 끝나므로, 그 뒤로 이만큼 더
+# 지나도 끝났다는 응답이 없으면 응답을 잃은 것으로 보고 새 목표를 포기한다.
+SPIN_END_MARGIN = 2.0
 # 남은 경로가 직선거리의 이 배수 + 여유(m)보다 길면 반대로 도는 경로로 본다. 갓길은 고리
 # 모양이라, 앞이 막힌 것으로 보이면 Nav2가 반대 방향으로 한 바퀴 가까이 돌아가려 한다.
 DETOUR_RATIO = 1.2
@@ -105,6 +108,11 @@ class PatrolAndDeployNode(Node):
         self._goal_handle = None
         # 늦게 도착한 이전 목표의 응답이 새 목표 상태를 덮지 않도록 번호로 구분한다.
         self._goal_id = 0
+        # 보냈지만 아직 끝난 것을 확인하지 못한 회전 수와, 늦어도 끝나 있어야 할 시각.
+        self._spins = 0
+        self._spin_deadline = 0.0
+        # 회전이 끝나면 보낼 이동 (목표 번호, 목표). 없으면 None.
+        self._after_spin = None
 
         path = self.declare_parameter('semantic_map', '').value
         self._patrol_points, self._patrol_laps, self._dock_pose = (
@@ -364,6 +372,12 @@ class PatrolAndDeployNode(Node):
     def _check_state(self):
         """통신 상태를 기록하고, 기다리는 단계(look, wait)의 시간이 됐는지 확인한다."""
         now = time.monotonic()
+        if self._after_spin is not None and now >= self._spin_deadline:
+            # 회전이 끝났는지 모르는 채로 이동을 보내면 두 명령이 함께 나갈 수 있어 포기한다.
+            # 다음 요청은 받을 수 있게 기록을 비운다.
+            self._spins = 0
+            self.get_logger().error('회전이 끝났는지 확인하지 못해 새 목표를 취소합니다.')
+            self.cancel_goal('회전이 끝났는지 확인하지 못했습니다.')
         if self._data_age() > STALE_AGE:
             self._fresh_since = None
             self._last_stale = now
@@ -443,8 +457,28 @@ class PatrolAndDeployNode(Node):
             max(abs(angle) - self._overshoot, min(abs(angle), MIN_SPIN)), angle)
         goal.time_allowance = Duration(seconds=SPIN_TIMEOUT).to_msg()
         self._moving = True
+        self._spins += 1
+        self._spin_deadline = time.monotonic() + SPIN_TIMEOUT + SPIN_END_MARGIN
         self._spin.send_goal_async(goal).add_done_callback(
-            partial(self._on_goal_response, goal_id))
+            partial(self._on_spin_response, goal_id))
+
+    def _on_spin_response(self, goal_id, future):
+        """회전이 언제 끝나는지 따로 지켜본 뒤, 나머지는 이동과 똑같이 처리한다."""
+        handle = future.result()
+        if handle.accepted:
+            # 이미 취소·교체된 회전도 바퀴를 돌리고 있을 수 있어 목표 번호와 무관하게 센다.
+            handle.get_result_async().add_done_callback(self._on_spin_end)
+        else:
+            self._on_spin_end()
+        self._on_goal_response(goal_id, future)
+
+    def _on_spin_end(self, _=None):
+        """회전이 모두 끝났으면 기다리던 이동을 보낸다. 그사이 취소됐으면 보내지 않는다."""
+        self._spins = max(0, self._spins - 1)
+        if self._spins == 0 and self._after_spin is not None:
+            (goal_id, goal), self._after_spin = self._after_spin, None
+            if goal_id == self._goal_id:
+                self._send_navigation(goal_id, goal)
 
     def _remaining_turn(self):
         """
@@ -506,7 +540,9 @@ class PatrolAndDeployNode(Node):
             self._end_patrol('이 로봇의 도크 위치가 없어 도킹하지 않습니다.')
         elif self._dock.server_is_ready():
             self.get_logger().info('도킹 시작')
-            self._dock.send_goal_async(Dock.Goal()).add_done_callback(self._on_dock_response)
+            # 정지 후 새 순찰을 시작하면 번호가 바뀌어, 늦게 온 이전 도킹의 응답을 구분할 수 있다.
+            self._dock.send_goal_async(Dock.Goal()).add_done_callback(
+                partial(self._on_dock_response, self._goal_id))
         elif self.get_parameter('use_sim_time').value:
             self.get_logger().info('가상 도크로 주차')
             self._patrolling = False
@@ -514,19 +550,23 @@ class PatrolAndDeployNode(Node):
         else:
             self._end_patrol('/dock을 찾을 수 없어 도크 앞에서 멈췄습니다.')
 
-    def _on_dock_response(self, future):
+    def _on_dock_response(self, goal_id, future):
         """Create3가 도킹을 수락했는지 확인한다."""
         handle = future.result()
-        if not handle.accepted:
+        if goal_id != self._goal_id or not self._patrolling:
+            # 수락을 기다리는 사이 정지됐거나 새 순찰이 시작됐다면 도킹하지 않는다.
+            if handle.accepted:
+                handle.cancel_goal_async()
+        elif not handle.accepted:
             self._end_patrol('도킹이 거절됐습니다.')
-        elif not self._patrolling:
-            # 수락을 기다리는 사이 다른 목표를 받았다면 도킹하지 않는다.
-            handle.cancel_goal_async()
         else:
-            handle.get_result_async().add_done_callback(self._on_dock_result)
+            handle.get_result_async().add_done_callback(partial(self._on_dock_result, goal_id))
 
-    def _on_dock_result(self, future):
+    def _on_dock_result(self, goal_id, future):
         """도킹 결과를 알린다. 실패해도 자동으로 다시 시도하지 않는다(도크 충돌 방지)."""
+        if goal_id != self._goal_id:
+            # 취소된 이전 도킹의 결과다. 처리하면 새로 시작한 순찰을 끝내 버린다.
+            return
         if future.result().result.is_docked:
             self._end_patrol('도킹했습니다.')
         else:
@@ -552,7 +592,8 @@ class PatrolAndDeployNode(Node):
         갓길 안의 목표 (x, y[m], yaw[rad], map 좌표계)로 이동을 시작한다.
 
         parking: 가상 도크에 주차할 때만 True. 도크 자국 옆까지 가는 것을 허용한다.
-        반환값: 전송했으면 True, 거부했으면 False. 거부해도 진행 중이던 주행은 유지된다.
+        반환값: 받아들였으면 True, 거부했으면 False. 거부해도 진행 중이던 주행은 유지된다.
+        모서리에서 회전 중이면 회전을 취소하고, 끝난 것이 확인된 뒤에 전송한다.
         """
         reason = self._reject_reason(x, y, parking)
         if reason:
@@ -569,17 +610,32 @@ class PatrolAndDeployNode(Node):
 
         self._goal_id += 1
         self._moving = True
-        self._nav.send_goal_async(
-            goal, feedback_callback=partial(self._on_feedback, self._goal_id)
-        ).add_done_callback(partial(self._on_goal_response, self._goal_id))
-        self.get_logger().info(f'갓길 목표 전송 ({x:.2f}, {y:.2f})')
+        if self._spins:
+            # spin과 이동은 서로 다른 서버라 Nav2가 알아서 바꿔 주지 않는다. 바로 보내면 두
+            # 명령이 동시에 바퀴로 나간다. 아직 수락 전인 회전은 _on_goal_response가 취소한다.
+            self._after_spin = (self._goal_id, goal)
+            if self._goal_handle is not None:
+                self._goal_handle.cancel_goal_async()
+                self._goal_handle = None
+            self.get_logger().info('회전을 멈춘 뒤 새 목표로 이동합니다.')
+        else:
+            self._send_navigation(self._goal_id, goal)
         return True
+
+    def _send_navigation(self, goal_id, goal):
+        """검사를 마친 목표를 Nav2로 보낸다."""
+        self._nav.send_goal_async(
+            goal, feedback_callback=partial(self._on_feedback, goal_id)
+        ).add_done_callback(partial(self._on_goal_response, goal_id))
+        position = goal.pose.pose.position
+        self.get_logger().info(f'갓길 목표 전송 ({position.x:.2f}, {position.y:.2f})')
 
     def cancel_goal(self, reason='주행을 취소했습니다.'):
         """진행 중인 목표를 취소한다. 아직 수락 전이면 수락되는 즉시 취소된다."""
         self._end_patrol(reason)
         self._goal_id += 1
         self._moving = False
+        self._after_spin = None
         if self._goal_handle is not None:
             self._goal_handle.cancel_goal_async()
             self._goal_handle = None
