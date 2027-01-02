@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(axis_checker)
+find_package(ament_cmake REQUIRED)
+find_package(nav2_controller REQUIRED)
+find_package(std_srvs REQUIRED)
+add_library(axis_checker SHARED checker.cpp)
+ament_target_dependencies(axis_checker nav2_controller std_srvs)
+target_link_libraries(axis_checker /opt/ros/jazzy/lib/libsimple_goal_checker.so)
