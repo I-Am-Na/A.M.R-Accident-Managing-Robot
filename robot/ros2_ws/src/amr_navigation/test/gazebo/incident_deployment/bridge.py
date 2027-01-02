@@ -1,12 +1,22 @@
 #!/usr/bin/python3
+"""
+===============================================================================
+[파일 역할] Gazebo에서 사고 차로 진입과 비상 배치를 검증한다.
+[소속 파트] robot / amr_navigation 시험
+[핵심 로직] 차로별 통로 준비 → 배치 목표 전송 → 정지와 지도 복원 확인
+[입출력 계약] CASE로 시험 조건을 선택하고 TEST_DIR에 events.jsonl을 기록한다.
+[의존성/참고] 설치된 amr_navigation 패키지, 같은 폴더의 corridor, SDD §4.3
+[실행 조건] 실제 로봇과 분리한 도메인 81에서만 실행한다.
+===============================================================================
+"""
 import os,time,math,json,traceback
 from pathlib import Path
 from datetime import datetime,UTC
 import rclpy
 from amr_navigation.patrol_and_deploy_node import PatrolAndDeployNode
-from emergency_dispatch import EmergencyDispatch,validate_dispatch
-from incident_targets import incident_targets
-from r2_warning import R2Warning
+from amr_navigation.emergency_dispatch import EmergencyDispatch, validate_dispatch
+from amr_navigation.incident_targets import incident_targets
+from amr_navigation.r2_warning import R2Warning
 from nav_msgs.msg import Odometry,OccupancyGrid
 from rclpy.qos import QoSProfile,DurabilityPolicy
 from corridor import prepare

@@ -6,7 +6,7 @@
 [입출력 계약] 입력은 R1·R2 모의 배치 명령, 가상 시각, Nav2 응답이다.
              출력은 pytest 판정이며 ROS 통신이나 로봇 구동은 하지 않는다.
 [의존성/참고] Jazzy 액션 메시지, pytest, SDD §3.1.2·4.3, 계약 §3.1
-[실행 조건] ROS 2 Jazzy 환경을 불러온 뒤 모듈 폴더에서 python3 -m pytest로 실행한다.
+[실행 조건] ROS 2 Jazzy 환경을 불러온 뒤 setup.py가 있는 폴더에서 python3 -m pytest로 실행한다.
 ===============================================================================
 """
 
@@ -18,7 +18,7 @@ import pytest
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Time
 
-from emergency_dispatch import EmergencyDispatch, validate_dispatch
+from amr_navigation.emergency_dispatch import EmergencyDispatch, validate_dispatch
 
 CMD = {
     "type": "dispatch_emergency",

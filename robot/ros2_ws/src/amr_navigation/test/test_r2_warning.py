@@ -16,7 +16,7 @@ import pytest
 from builtin_interfaces.msg import Time
 from irobot_create_msgs.msg import AudioNoteVector
 
-from r2_warning import R2Warning
+from amr_navigation.r2_warning import R2Warning
 
 DISPATCH = {
     "type": "dispatch_emergency",
