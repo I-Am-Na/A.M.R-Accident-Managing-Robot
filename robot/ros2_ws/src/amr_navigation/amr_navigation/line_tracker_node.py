@@ -3,16 +3,18 @@
 [파일 역할]    카메라로 잰 왼쪽 갓길 선까지의 거리로 로봇의 위치 추정(AMCL)을 바로잡는다.
                경로와 금지구역은 지도 기준이므로, 위치가 맞으면 선과의 간격도 맞는다.
 [소속 파트]    robot
-[핵심 로직]    1) 영상에서 왼쪽 선의 거리/방향 측정 -> 2) 지도의 같은 선과 비교
+[핵심 로직]    1) 영상에서 왼쪽 선의 거리/방향 측정(빨간색으로 먼저, 못 찾으면
+               학습된 모델의 도로/갓길 경계로) -> 2) 지도의 같은 선과 비교
                -> 3) 여러 장이 같은 차이를 보이면 -> 4) 고친 위치를 AMCL에 전달
                선이 안 보이거나, 도는 중이거나, 차이가 너무 크면 아무것도 하지 않는다.
                서 있을 때는 방향이 크게 틀어진 것도 고친다(모서리에서 너무 돈 경우).
 [입출력 계약]  - Input : camera_topic, 같은 폴더의 camera_info, amcl_pose, tf
                - Output: AMCL의 set_initial_pose 서비스 호출 (바퀴 명령은 내지 않는다)
-                         line_aligned(Bool, 내부용: 위치가 선과 맞으면 True)
+                         line_aligned(Bool, 내부용: 위치가 선과 맞거나, 조금 어긋나 방금 고쳤으면 True)
                          ~/save_image(Trigger, 내부용: 원인 확인용 영상 저장)
                          /initialpose 토픽은 계약상 초기 1회용이라 쓰지 않는다
-[의존성/참고]  red_line.py, shoulder_zone.py(load_red_lines), interface-contract-v1.md 2장
+                         seg_model(파라미터): 모델 폴더. 비우면 빨간색만 쓴다
+[의존성/참고]  red_line.py, road_seg.py, shoulder_zone.py(load_red_lines), interface-contract-v1.md 2장
 ===============================================================================
 """
 
@@ -36,7 +38,8 @@ from std_msgs.msg import Bool
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from amr_navigation.red_line import measure_left_line, to_bgr
+from amr_navigation.red_line import measure_left_boundary, measure_left_line, to_bgr
+from amr_navigation.road_seg import RoadSegmenter
 from amr_navigation.shoulder_zone import load_red_lines
 
 # 이보다 큰 차이(m, rad)는 다른 빨간 물체를 봤거나 위치를 크게 잃은 것이다. 이때 선에
@@ -72,8 +75,17 @@ STEADY_TURN = math.radians(3)
 # 고치면 +6도, -6도로 번갈아 튀고(실기) 그때마다 Nav2가 방향을 꺾어 흔들림이 커진다. 1초마다
 # 반복하므로 실제로 어긋난 만큼은 몇 초 안에 다 고쳐진다.
 DRIVING_GAIN = 0.4
+# 서서 잰 차이가 이 안(m, rad)이면, 고친 뒤 다시 재지 않고 바로 출발해도 된다고 알린다. 다시
+# 재면 PERIOD와 영상 3장만큼 더 서 있어야 해서 모서리마다 1~3초가 더 든다. 이 정도는 보정이
+# 적용되면 사라지고, 유실돼도 가면서 다시 고쳐진다. 더 크면 고쳐진 것을 확인하고 보낸다.
+# 모서리에서는 보통 2~6cm 어긋나 있어(Gazebo), 0.05면 절반은 다시 재게 된다.
+LEAVE_SHIFT = 0.08
+LEAVE_TURN = math.radians(8)
 # 보정 간격(초). AMCL이 새 위치를 반영하고 라이다로 확인할 시간을 준다.
 PERIOD = 1.0
+# 모델을 돌리는 최소 간격(초). 선이 없는 도크 쪽에서는 매번 색으로 못 찾아 모델이 계속 돌게
+# 된다. 초당 5장이면 3장을 모으는 데 충분하고, GPU가 없는 PC(한 장 0.15초)도 밀리지 않는다.
+SEG_PERIOD = 0.2
 # 카메라로 맞춘 방향의 표준편차. 선을 따라가는 방향은 카메라로 알 수 없어 AMCL 값을 쓴다.
 SIDE_SIGMA = 0.02
 TURN_SIGMA = math.radians(1.0)
@@ -146,6 +158,17 @@ def rotation_matrix(q):
         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
 
+def can_leave(match, still, correctable):
+    """
+    모서리에서 출발해도 되면 True. 메시지에 넣으므로 파이썬 bool이어야 한다.
+
+    still: 서 있는지. correctable: 지금 AMCL에 보정을 보낼 수 있는지. 보낼 수 없으면 조금
+    어긋난 것도 그대로 남으므로 맞을 때까지 기다리게 한다.
+    """
+    return is_aligned(match) or bool(
+        still and correctable and abs(match[0]) <= LEAVE_SHIFT and abs(match[1]) <= LEAVE_TURN)
+
+
 class LineTrackerNode(Node):
     """
     왼쪽 갓길 선으로 위치를 바로잡는 노드.
@@ -166,6 +189,8 @@ class LineTrackerNode(Node):
         self._last_correction = -math.inf
         self._size_warned = False
         self._last_image = None
+        self._segmenter = None
+        self._last_segment = -math.inf
         self._tf = Buffer()
         self._listener = TransformListener(self._tf, self)
         self._amcl = self.create_client(SetInitialPose, 'set_initial_pose')
@@ -177,7 +202,10 @@ class LineTrackerNode(Node):
 
         camera = self.declare_parameter('camera_topic', 'oakd/rgb/image_raw/compressed').value
         # 카메라 드라이버는 같은 폴더에 camera_info를 낸다(oakd/rgb/camera_info).
-        self._info_topic = camera.removesuffix('/compressed').rpartition('/')[0] + '/camera_info'
+        # 구분자까지 그대로 옮겨, 'image'처럼 폴더가 없는 상대 이름에 '/'가 붙어 절대 이름이
+        # 되는 일을 막는다. 절대 이름이 되면 네임스페이스(robot11)가 빠져 받지 못한다.
+        folder, slash, _ = camera.removesuffix('/compressed').rpartition('/')
+        self._info_topic = f'{folder}{slash}camera_info'
         self.create_subscription(
             CameraInfo, self._info_topic, self._on_info, qos_profile_sensor_data)
         # 밀린 영상으로 옛 위치를 고치지 않도록 가장 최근 한 장만 받는다. 카메라는 BEST_EFFORT다.
@@ -189,6 +217,39 @@ class LineTrackerNode(Node):
         self.create_subscription(
             PoseWithCovarianceStamped, 'amcl_pose', self._on_pose,
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+
+        self._segmenter = self._load_segmenter(self.declare_parameter('seg_model', '').value)
+
+    def _load_segmenter(self, folder):
+        """보조로 쓸 모델을 읽는다. 읽지 못하면 이유를 알리고 None(빨간색만으로 계속한다)."""
+        if not folder:
+            return None
+        try:
+            segmenter = RoadSegmenter(folder)
+        except Exception as error:  # 라이브러리, 파일, GPU 중 무엇이 문제든 주행은 계속해야 한다
+            self.get_logger().warning(f'갓길 인식 모델을 쓰지 못합니다. 빨간색만 봅니다: {error}')
+            return None
+        self.get_logger().info(f'갓길 인식 모델 준비 완료 ({segmenter.device})')
+        return segmenter
+
+    def _measure(self, frame, *camera):
+        """
+        왼쪽 선까지의 (거리, 방향)과, 모델로 쟀는지를 반환한다. 못 재면 (None, False).
+
+        빨간색을 먼저 쓰는 이유: 테이프를 직접 보므로 더 정확하고 계산도 가볍다.
+        """
+        measured = measure_left_line(frame, *camera)
+        now = time.monotonic()
+        if (measured is not None or self._segmenter is None
+                or now - self._last_segment < SEG_PERIOD):
+            return measured, False
+        self._last_segment = now
+        try:
+            return measure_left_boundary(self._segmenter.segment(frame), *camera), True
+        except RuntimeError as error:  # GPU 메모리 부족 등. 반복되지 않게 모델을 끈다.
+            self.get_logger().warning(f'갓길 인식 모델이 실패해 끕니다. 빨간색만 봅니다: {error}')
+            self._segmenter = None
+            return None, False
 
     def _on_info(self, msg):
         """카메라의 초점거리와 왜곡값을 기억한다."""
@@ -260,7 +321,7 @@ class LineTrackerNode(Node):
             self._recent.clear()
             return
         offset = camera.translation
-        measured = measure_left_line(
+        measured, by_model = self._measure(
             frame, np.array(self._info.k).reshape(3, 3), np.array(self._info.d),
             rotation_matrix(camera.rotation), np.array([offset.x, offset.y, offset.z]))
         if measured is None:
@@ -278,15 +339,16 @@ class LineTrackerNode(Node):
         if not self._agreed():
             return
         aligned = is_aligned(match)
-        # 주행 노드는 모서리에서 돈 뒤 True를 받고 출발한다.
-        self._aligned.publish(Bool(data=aligned))
-        if not aligned and self._amcl.service_is_ready():
+        correctable = self._amcl.service_is_ready()
+        if not aligned and correctable:
             gain = 1.0 if still else DRIVING_GAIN
             self._correct(now.header.stamp, pose, (gain * match[0], gain * match[1], match[2]),
-                          relative(moved, latest))
+                          relative(moved, latest), '모델' if by_model else '색')
             self._last_correction = seconds
             # 보정 전의 측정값은 옛 위치 기준이므로 다시 쓰지 않는다.
             self._recent.clear()
+        # 주행 노드는 모서리에서 돈 뒤 True를 받고 출발한다. 고친 위치로 출발하도록 보정을 먼저 보낸다.
+        self._aligned.publish(Bool(data=can_leave(match, still, correctable)))
 
     def _pose_2d(self, parent, child, stamp):
         """tf에서 (x, y, yaw)를 읽는다. 해당 시각의 값이 없으면 TransformException."""
@@ -309,11 +371,12 @@ class LineTrackerNode(Node):
         return (np.ptp(shifts) <= AGREE_SHIFT and np.ptp(turns) <= AGREE_TURN
                 and len(set(headings)) == 1)
 
-    def _correct(self, stamp, pose, match, moved):
+    def _correct(self, stamp, pose, match, moved, source):
         """
         고친 위치를 AMCL에 보낸다.
 
         pose: 촬영 순간의 추정 위치. moved: 그 뒤 stamp까지 움직인 양(로봇 기준).
+        source: 선을 무엇으로 찾았는지(기록용).
         AMCL도 이동량을 더하려 하지만 최신 odom이 늦으면 그냥 건너뛴다. 그러면 로봇이 촬영
         위치로 되돌아간 것이 되므로, 알고 있는 만큼은 여기서 미리 더해 보낸다.
         """
@@ -339,7 +402,7 @@ class LineTrackerNode(Node):
         # 응답은 기다리지 않는다. 한 번 유실돼도 다음 측정에서 다시 보정된다.
         self._amcl.call_async(request)
         self.get_logger().info(
-            f'선 기준 보정: 옆으로 {shift * 100:+.1f}cm, 방향 {math.degrees(turn):+.1f}도')
+            f'선 기준 보정({source}): 옆으로 {shift * 100:+.1f}cm, 방향 {math.degrees(turn):+.1f}도')
 
 
 def main():

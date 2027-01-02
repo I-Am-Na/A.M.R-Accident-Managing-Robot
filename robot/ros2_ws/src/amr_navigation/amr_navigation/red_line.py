@@ -1,14 +1,15 @@
 """
 ===============================================================================
 [파일 역할]    카메라 영상에서 빨간 갓길 선을 찾고, 로봇 왼쪽에 있는지 판정하고,
-               왼쪽 선까지의 실제 거리와 방향을 잰다.
+               왼쪽 선까지의 실제 거리와 방향을 잰다. 모델이 나눈 도로/갓길 경계로도 잰다.
 [소속 파트]    robot
 [핵심 로직]    1) ROS 영상 -> BGR 변환 -> 2) 빨간색 중 가늘고 긴 모양만 선으로 인정
                -> 3) 왼쪽 아래에서 앞쪽으로 뻗은 선인지 판정
                -> 4) 선의 픽셀을 바닥 좌표로 바꿔 직선을 맞춤
 [입출력 계약]  - Input : sensor_msgs CompressedImage 또는 Image(rgb8/bgr8)
+                         도로/갓길 확률 배열(road_seg.py)
                - Output: 윤곽선 목록, bool, (거리 m, 방향 rad) (토픽 발행 없음)
-[의존성/참고]  OpenCV, patrol_and_deploy_node.py, line_tracker_node.py,
+[의존성/참고]  OpenCV, road_seg.py, patrol_and_deploy_node.py, line_tracker_node.py,
                scripts/view_red_line.py
 ===============================================================================
 """
@@ -18,6 +19,8 @@ import math
 import cv2
 import numpy as np
 from sensor_msgs.msg import CompressedImage
+
+from amr_navigation.road_seg import ROAD, SHOULDER
 
 # 짧은 빨간 얼룩을 걸러내는 최소 길이. 영상 너비에 대한 비율이다(640px에서 60px).
 MIN_LENGTH = 0.09
@@ -36,13 +39,26 @@ MEASURE_ANGLE = math.radians(42)
 MEASURE_SPAN = 0.4
 # 직선에서 이만큼(m) 벗어난 점은 모서리의 꺾인 부분이나 잡음으로 보고 뺀다.
 FIT_TOLERANCE = 0.01
+# 모델의 경계는 테이프의 갓길 쪽 가장자리에 생긴다. 폭 2cm 테이프의 절반만큼 더해야 지도에
+# 적힌 선의 가운데까지의 거리가 된다.
+HALF_TAPE = 0.01
+# 경계에서 양옆으로 이만큼(px) 떨어진 곳의 확률이 이 값을 넘어야 모델의 경계를 믿는다. 선이 거의
+# 안 보이면 모델이 경계를 어림해 30cm까지 틀리는데, 그때는 이 확률이 낮다(Gazebo에서 측정).
+EDGE_MARGIN = 12
+EDGE_CONFIDENCE = 0.9
 
 
 def to_bgr(msg):
     """영상 메시지를 BGR 배열로 바꾼다. 깨진 프레임이나 모르는 형식이면 None."""
     if isinstance(msg, CompressedImage):
+        if not msg.data:  # imdecode는 빈 데이터에서 None 대신 예외를 낸다.
+            return None
         return cv2.imdecode(np.frombuffer(msg.data, np.uint8), cv2.IMREAD_COLOR)
     if msg.encoding not in ('rgb8', 'bgr8'):
+        return None
+    # 무선에서 잘린 프레임 한 장 때문에 노드가 죽으면 주행 내내 보정을 못 하므로 건너뛴다.
+    if (not msg.height or not msg.width or msg.step < msg.width * 3
+            or len(msg.data) != msg.height * msg.step):
         return None
     rows = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.step)
     frame = rows[:, :msg.width * 3].reshape(msg.height, msg.width, 3)
@@ -123,9 +139,39 @@ def measure_left_line(bgr, matrix, distortion, rotation, position):
     matrix, distortion: camera_info의 K(3x3), D.
     rotation, position: base_link에서 본 카메라(optical)의 회전 행렬과 위치.
     """
+    lines = [_tape_centers(contour, bgr.shape[:2]) for contour in find_red_lines(bgr)]
+    return _fit_left_line(lines, matrix, distortion, rotation, position)
+
+
+def measure_left_boundary(scores, matrix, distortion, rotation, position):
+    """
+    모델이 나눈 도로와 갓길의 경계로 왼쪽 빨간 선까지의 (거리, 방향)을 잰다. 못 재면 None.
+
+    scores: road_seg.py의 종류별 확률(3 x 높이 x 너비). 나머지 인자와 반환값은 measure_left_line()과 같다.
+    """
+    labels = scores.argmax(axis=0)
+    # 왼쪽이 도로, 오른쪽이 갓길로 바로 맞닿은 곳만 왼쪽 선이다. 차나 로봇이 가린 곳은 사이에
+    # 배경이 끼고, 앞을 가로지르는 선은 좌우가 반대라 저절로 빠진다.
+    edge = (labels[:, :-1] == ROAD) & (labels[:, 1:] == SHOULDER)
+    # 한 줄에 경계가 여럿이면 얼룩이 섞인 것이라 어느 쪽이 선인지 알 수 없다.
+    edge[edge.sum(axis=1) != 1] = False
+    rows, columns = np.nonzero(edge)
+    if len(rows) == 0:
+        return None
+    left = np.maximum(columns - EDGE_MARGIN, 0)
+    right = np.minimum(columns + EDGE_MARGIN, labels.shape[1] - 1)
+    sure = np.minimum(scores[ROAD][rows, left], scores[SHOULDER][rows, right])
+    if np.median(sure) < EDGE_CONFIDENCE:
+        return None
+    found = _fit_left_line([np.column_stack([columns + 0.5, rows]).astype(float)],
+                           matrix, distortion, rotation, position)
+    return found and (found[0] + HALF_TAPE, found[1])
+
+
+def _fit_left_line(lines, matrix, distortion, rotation, position):
+    """선 후보마다의 픽셀(N x 2)을 바닥에 옮겨 직선을 맞추고, 가장 길게 이어진 것을 고른다."""
     best, best_span = None, MEASURE_SPAN
-    for contour in find_red_lines(bgr):
-        pixels = _tape_centers(contour, bgr.shape[:2])
+    for pixels in lines:
         if len(pixels) == 0:
             continue
         x, y = _to_ground(pixels, matrix, distortion, rotation, position).T

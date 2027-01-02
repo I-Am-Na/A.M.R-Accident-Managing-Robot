@@ -32,8 +32,9 @@ class R2Warning:
     def start(self, command, ack):
         """검증된 배치와 자체 도착 응답이 일치할 때 한 번만 시작하고 성공 여부를 돌려준다."""
         if (
-            self.event_id is not None
+            self.timer is not None
             or not isinstance(command, dict)
+            or command.get("event_id") == self.event_id
             or not isinstance(ack, dict)
             or command.get("type") != "dispatch_emergency"
             or not isinstance(command.get("event_id"), str)
@@ -55,6 +56,8 @@ class R2Warning:
             return False
         if arrival.tzinfo is None:
             return False
+        # 이전 사건의 긴급 패턴을 다음 사건으로 넘기지 않는다.
+        self.emergency = False
         self.arrived_at = arrival
         self.event_id = command["event_id"]
         # 계약 §2의 최대 간격 3초에 여유를 둔다. Gazebo에서는 노드의 /clock을 따른다.

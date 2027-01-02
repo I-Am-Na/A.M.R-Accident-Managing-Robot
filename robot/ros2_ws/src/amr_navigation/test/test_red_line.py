@@ -8,10 +8,11 @@
 ===============================================================================
 """
 
-from amr_navigation.red_line import find_red_lines, line_on_left
+from amr_navigation.red_line import find_red_lines, line_on_left, to_bgr
 import cv2
 import numpy as np
 import pytest
+from sensor_msgs.msg import CompressedImage, Image
 
 
 @pytest.mark.parametrize('start, end, color, expected', [
@@ -32,3 +33,16 @@ def test_red_box_is_not_a_line():
     image = np.full((480, 640, 3), 110, np.uint8)
     cv2.rectangle(image, (60, 250), (240, 430), (30, 30, 200), cv2.FILLED)
     assert not line_on_left(find_red_lines(image), 640)
+
+
+def test_broken_frames_become_none():
+    """잘리거나 깨진 프레임은 예외 없이 None, 정상 프레임(줄 끝 여백 포함)은 그대로여야 한다."""
+    pixels = np.arange(2 * 8, dtype=np.uint8)  # 2줄, 줄마다 2픽셀 + 여백 2바이트
+    good = Image(height=2, width=2, step=8, encoding='rgb8', data=pixels.tobytes())
+    assert to_bgr(good).tolist() == [[[2, 1, 0], [5, 4, 3]], [[10, 9, 8], [13, 12, 11]]]
+    for bad in ({'data': pixels.tobytes()[:-3]}, {'data': b''}, {'step': 4, 'height': 4},
+                {'height': 0}):
+        fields = {'height': 2, 'width': 2, 'step': 8, 'data': pixels.tobytes(), **bad}
+        assert to_bgr(Image(encoding='rgb8', **fields)) is None
+    assert to_bgr(CompressedImage(data=b'')) is None
+    assert to_bgr(CompressedImage(data=b'broken')) is None

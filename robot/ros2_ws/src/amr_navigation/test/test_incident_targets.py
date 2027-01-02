@@ -14,7 +14,7 @@ import math
 
 import pytest
 
-from amr_navigation.incident_targets import incident_targets
+from incident_targets import incident_targets
 
 
 @pytest.mark.parametrize("yaw", [0, math.pi / 2, math.pi, -math.pi / 2, 3.0454])

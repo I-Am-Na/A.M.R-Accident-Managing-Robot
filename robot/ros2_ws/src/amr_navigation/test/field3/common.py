@@ -15,7 +15,11 @@ from pathlib import Path
 import yaml,numpy as np
 from PIL import Image
 from corridor import world,A,S,C
-from amr_navigation.incident_targets import incident_targets
+import sys
+
+# 설치 대상에서 빠진 모의 관제 좌표 계산기는 시험 폴더에서만 읽는다.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from incident_targets import incident_targets
 
 ROOT=Path(__file__).resolve().parent
 ROBOT=ROOT.parents[4]
