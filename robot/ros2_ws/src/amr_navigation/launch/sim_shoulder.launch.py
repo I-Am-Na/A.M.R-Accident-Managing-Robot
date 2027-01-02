@@ -6,6 +6,7 @@
                -> 3) shoulder_keepout.launch.py 실행
 [입출력 계약]  - Input : semantic_map:=<robot/maps/semantic_map.json 경로>(같은 폴더의
                          AMR_Map.yaml도 읽음), robot:=robot11 (R2 쪽 도크) 또는 robot3
+                         두 대를 함께 켤 때는 sim_pair.launch.py 사용
                - Output: /<robot>/amcl_pose, /<robot>/cmd_vel
 [의존성/참고]  amr_gazebo(start.sh, sim_env.sh), shoulder_keepout.launch.py
 ===============================================================================
@@ -81,6 +82,9 @@ def launch_setup(context):
                 'namespace': robot,
                 'camera_topic': 'rgbd_camera/image',  # 가상 카메라는 압축하지 않은 영상만 낸다
                 'spin_overshoot_deg': '0.0',  # 가상 로봇은 명령이 늦지 않아 거의 더 돌지 않는다
+                'pair_role': LaunchConfiguration('pair_role'),
+                'peer_status_topic': LaunchConfiguration('peer_status_topic'),
+                'mask_server': LaunchConfiguration('mask_server'),
                 'use_sim_time': 'true'}.items()),
     ]
 
@@ -90,5 +94,9 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('semantic_map', description='semantic_map.json 경로'),
         DeclareLaunchArgument('robot', default_value='robot11', choices=['robot3', 'robot11']),
+        # 아래 셋은 sim_pair.launch.py가 두 대를 켤 때만 바꾼다.
+        DeclareLaunchArgument('pair_role', default_value=''),
+        DeclareLaunchArgument('peer_status_topic', default_value='peer_status'),
+        DeclareLaunchArgument('mask_server', default_value='true'),
         OpaqueFunction(function=launch_setup),
     ])

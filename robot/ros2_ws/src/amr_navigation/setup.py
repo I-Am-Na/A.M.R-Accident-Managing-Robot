@@ -22,7 +22,7 @@ setup(
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
-        ('share/' + package_name + '/config', glob('config/*.yaml')),
+        ('share/' + package_name + '/config', glob('config/*.yaml') + glob('config/*.xml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -33,6 +33,7 @@ setup(
     entry_points={
         'console_scripts': [
             'line_tracker_node = amr_navigation.line_tracker_node:main',
+            'peer_scan_filter_node = amr_navigation.peer_scan_filter_node:main',
             'patrol_and_deploy_node = amr_navigation.patrol_and_deploy_node:main',
         ],
     },

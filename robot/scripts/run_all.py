@@ -16,6 +16,7 @@
                amr_navigation, amr_gazebo
                실행: python3 robot/scripts/run_all.py sim   (또는 real)
                      가상 로봇을 바꾸려면 sim --robot robot11
+                     두 대를 간격 2m로 함께 순찰시키려면 sim --pair
 ===============================================================================
 """
 
@@ -36,6 +37,7 @@ SETUP = ROBOT_DIR / 'ros2_ws/install/setup.bash'
 SEMANTIC_MAP = ROBOT_DIR / 'maps/semantic_map.json'
 SLAM_MAP = ROBOT_DIR / 'maps/AMR_Map.yaml'
 FASTDDS_REAL = ROBOT_DIR / 'ros2_ws/src/amr_navigation/config/fastdds_real.xml'
+FASTDDS_PAIR = ROBOT_DIR / 'ros2_ws/src/amr_navigation/config/fastdds_sim_pair.xml'
 # PC 안의 탐색 서버 주소. 로봇의 탐색 서버만 쓰면 PC 프로그램끼리도 무선을 거쳐 서로를 찾아,
 # 6개만 켜도 25초 안에 못 찾았다(실기 측정). Nav2는 15개쯤이라 준비가 끝나지 않는다.
 LOCAL_DISCOVERY = ('127.0.0.1', '11899')
@@ -65,10 +67,17 @@ def say(text, end='\n'):
 class Runner:
     """자식 프로그램을 관리한다. 필수 프로그램이 죽으면 SystemExit으로 전체를 끝낸다."""
 
-    def __init__(self, mode, log_dir, sim_robot='robot3'):
-        """mode: 'sim' 또는 'real'. log_dir: 출력 기록 폴더. sim_robot: 움직일 가상 로봇."""
+    def __init__(self, mode, log_dir, sim_robot='robot3', pair=False):
+        """
+        mode: 'sim' 또는 'real'. log_dir: 출력 기록 폴더. sim_robot: 움직일 가상 로봇.
+
+        pair: 가상 로봇 두 대를 함께 순찰시킨다. 이때 RViz와 카메라 창은 뒤 로봇(R2)의 것이다.
+        """
         self.sim = mode == 'sim'
-        self.robot = sim_robot if self.sim else 'robot11'
+        self.pair = pair
+        self.robot = 'robot11' if pair or not self.sim else sim_robot
+        # 정지, 순찰 요청, 준비 확인은 이 목록 전체에 한다.
+        self.robots = ['robot11', 'robot3'] if pair else [self.robot]
         self.log_dir = log_dir
         self.programs = {}
         self.nav_ready = False
@@ -94,6 +103,10 @@ class Runner:
             # 가상 로봇 명령이 실제 네트워크로 나가지 않게 격리됐는지 매번 확인한다.
             setup = [f'source {shlex.quote(str(GAZEBO / "sim_env.sh"))}', *setup,
                      '[ "$ROS_DOMAIN_ID" = 81 ]', '[ -z "$ROS_DISCOVERY_SERVER" ]']
+            if self.pair:
+                # 두 대면 프로그램이 많아 기본 설정으로는 정지·순찰 요청이 닿지 않을 수 있다.
+                profile = shlex.quote(str(FASTDDS_PAIR))
+                setup.append(f'export FASTRTPS_DEFAULT_PROFILES_FILE={profile}')
         else:
             # 첫 자리(0번)에 PC 서버를 더한다. 로봇 쪽은 원래 설정된 서버로 계속 찾는다.
             servers = os.environ.get('ROS_DISCOVERY_SERVER', '').split(';')
@@ -138,7 +151,7 @@ class Runner:
         """정지 도구를 켜고 로봇과 연결될 때까지 기다린다(연결 실패 시 스스로 종료함)."""
         self.stop_ready = self.stop_requested = self.stop_confirmed = False
         self.programs['정지 도구'] = self.spawn(
-            ['python3', '-u', SCRIPTS / 'stop_robot.py', self.robot],
+            ['python3', '-u', SCRIPTS / 'stop_robot.py', *self.robots],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         while not self.stop_ready:
             self.pump()
@@ -175,9 +188,12 @@ class Runner:
         elif self.stop_requested:
             say('정지 중입니다. r + Enter로 정지를 푼 뒤에 누르세요.')
         elif self.patrol_call is None or self.patrol_call.poll() is not None:
-            start = ('timeout 10 ros2 service call '
-                     f'/{self.robot}/patrol_and_deploy_node/start_patrol '
-                     'std_srvs/srv/Trigger >/dev/null 2>&1')
+            # 두 대면 뒤 로봇부터 부른다. 앞 로봇이 나아갈 때까지 스스로 기다리므로 안전하다.
+            # 뒤 로봇이 거부하면 앞 로봇 혼자 출발하지 않게 성공했을 때만 이어서 부른다.
+            start = ' && '.join(
+                'timeout 10 ros2 service call '
+                f'/{robot}/patrol_and_deploy_node/start_patrol '
+                'std_srvs/srv/Trigger 2>/dev/null | grep -q success=True' for robot in self.robots)
             if not self.sim:
                 # 한 바퀴를 돌면 도킹하므로, 다시 순찰하려면 도크에서 먼저 나와야 한다.
                 undock = shlex.join(['python3', '-u', str(SCRIPTS / 'undock.py'), self.robot])
@@ -194,7 +210,9 @@ class Runner:
         self.log_offset += len(data)
         for line in data.decode(errors='replace').splitlines():
             if 'patrol_and_deploy_node]: ' in line:
-                say('[주행] ' + line.split('patrol_and_deploy_node]: ', 1)[1])
+                name = next((robot for robot in self.robots if f'[{robot}.' in line), '')
+                label = f'[{name}] ' if self.pair else '[주행] '
+                say(label + line.split('patrol_and_deploy_node]: ', 1)[1])
             elif 'line_tracker_node' in line and 'process has died' in line:
                 say('[알림] 카메라 위치 보정이 꺼졌습니다. 직선에서 선과의 거리를 맞추지 않습니다.')
             elif 'line_tracker_node]: ' in line and '[WARN]' in line:
@@ -322,8 +340,8 @@ class Runner:
             kill_group(probe, signal.SIGKILL)
         if probe.returncode != 0:
             raise SystemExit('ROS 환경을 적용하지 못했습니다. 빌드와 ROS 설치를 확인하세요.')
-        found = [n for n in nodes
-                 if n in (f'/{self.robot}/amcl', f'/{self.robot}/controller_server')]
+        found = [n for n in nodes for robot in self.robots
+                 if n in (f'/{robot}/amcl', f'/{robot}/controller_server')]
         if found:
             raise SystemExit(f'이미 실행 중입니다: {", ".join(found)}. 먼저 끄고 다시 실행하세요.')
 
@@ -352,7 +370,8 @@ class Runner:
                 f'namespace:={self.robot}', clock)
         if self.sim:
             self.start(*rviz)
-            nav = ('sim_shoulder.launch.py', f'robot:={self.robot}')
+            nav = (('sim_pair.launch.py',) if self.pair else
+                   ('sim_shoulder.launch.py', f'robot:={self.robot}'))
         else:
             self.start_until_ready(
                 '위치 추정', LOCALIZATION_READY, 'ros2', 'launch', 'turtlebot4_navigation',
@@ -360,13 +379,16 @@ class Runner:
             self.start(*rviz)
             self.set_initial_pose()
             nav = ('shoulder_keepout.launch.py', f'namespace:={self.robot}')
-        self.start_until_ready('갓길 주행', NAV_READY, 'ros2', 'launch', 'amr_navigation', *nav,
+        ready = [(f'[{robot}.{name}', text) for robot in self.robots for name, text in NAV_READY]
+        self.start_until_ready('갓길 주행', ready, 'ros2', 'launch', 'amr_navigation', *nav,
                                f'semantic_map:={SEMANTIC_MAP}')
         if camera:
             topic = ['--topic', 'rgbd_camera/image'] if self.sim else []
             self.start('카메라', 'python3', SCRIPTS / 'view_red_line.py', self.robot, *topic)
         self.nav_ready = True
-        say("\n준비 완료. RViz의 'Publish Point'로 갓길 안을 클릭하면 이동합니다.\n"
+        say('\n준비 완료. ' + ('두 대가 간격 2m로 순찰합니다. 앞 = robot3(R1), 뒤 = robot11(R2)\n'
+                           if self.pair else
+                           "RViz의 'Publish Point'로 갓길 안을 클릭하면 이동합니다.\n") +
             '  p + Enter = 갓길 한 바퀴 순찰 후 도킹(도킹 중이면 자동으로 나와서 출발)\n'
             '  Enter = 정지 | 정지 후 r + Enter = 정지 해제 | Ctrl+C = 전체 종료\n')
         while True:
@@ -435,9 +457,14 @@ def main():
     parser.add_argument('mode', choices=['sim', 'real'], help='sim = Gazebo, real = 실제 AMR 2')
     parser.add_argument('--robot', choices=['robot3', 'robot11'], default='robot3',
                         help='sim에서 움직일 가상 로봇(기본 robot3). real은 항상 robot11')
+    parser.add_argument('--pair', action='store_true',
+                        help='sim에서 두 대를 간격 2m로 함께 순찰시킨다')
     parser.add_argument('--headless', action='store_true', help='sim에서 Gazebo 3D 창을 끈다')
     parser.add_argument('--no-camera', action='store_true', help='카메라 창을 띄우지 않는다')
     args = parser.parse_args()
+    if args.pair and args.mode == 'real':
+        # 두 PC의 ROS 도메인이 달라(계약서 1.1) 서로의 위치를 직접 받을 수 없다.
+        sys.exit('--pair는 아직 sim에서만 됩니다. 실기는 PC 3가 상대 위치를 전달해 줘야 합니다.')
     if not SETUP.exists():
         sys.exit('빌드가 필요합니다: cd robot/ros2_ws && colcon build')
     # R2의 도메인은 4로 고정(계약서). 시뮬레이션 터미널에서 real을 켜는 실수를 막는다.
@@ -454,7 +481,7 @@ def main():
     # 터미널 창을 닫아도(SIGHUP) 로봇을 세우고 끝낸다.
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGHUP, interrupt)
-    runner = Runner(args.mode, log_dir, args.robot)
+    runner = Runner(args.mode, log_dir, args.robot, args.pair)
     try:
         runner.run(args.headless, not args.no_camera)
     except KeyboardInterrupt:

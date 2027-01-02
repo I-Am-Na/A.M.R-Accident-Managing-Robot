@@ -2,6 +2,7 @@
 """
 ===============================================================================
 [파일 역할]    시험 주행용 수동 정지 도구. 미리 켜 두고 Enter를 누르면 로봇을 멈춘다.
+               이름을 여러 개 주면 모두 함께 멈추고, 전부 멈춰야 '멈춤 확인'을 낸다.
                (SAFE_HOLD를 대신하지 않는다. 정식 감시는 amr_failsafe의 책임)
 [소속 파트]    robot
 [핵심 로직]    1) 미리 연결 -> 2) Enter -> 3) Nav2·도킹 목표 전체 취소 + 속도 0 반복 발행
@@ -12,6 +13,7 @@
                          patrol_and_deploy_node/stop_patrol 호출
 [의존성/참고]  interface-contract-v1.md 2장(/cmd_vel=0.0, <=1.0s)
                실행: python3 robot/scripts/stop_robot.py robot11
+                     (같은 도메인의 두 대, 시뮬레이션) stop_robot.py robot3 robot11
 ===============================================================================
 """
 
@@ -23,6 +25,7 @@ from action_msgs.srv import CancelGoal
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 import rclpy
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_srvs.srv import Trigger
@@ -91,19 +94,22 @@ class StopRobot(Node):
 
 def main():
     """연결 확인 -> Enter 대기 -> 정지 유지 순서로 실행한다."""
-    if len(sys.argv) != 2:
-        sys.exit('사용법: python3 stop_robot.py <로봇 이름>  예) robot11')
+    if len(sys.argv) < 2:
+        sys.exit('사용법: python3 stop_robot.py <로봇 이름> [로봇 이름 ...]  예) robot11')
     rclpy.init()
-    node = StopRobot(sys.argv[1])
+    nodes = [StopRobot(name) for name in sys.argv[1:]]
+    executor = SingleThreadedExecutor()
+    for node in nodes:
+        executor.add_node(node)
     try:
         deadline = time.monotonic() + 15.0
-        while not node.connected():
-            rclpy.spin_once(node, timeout_sec=0.1)
+        while not all(node.connected() for node in nodes):
+            executor.spin_once(timeout_sec=0.1)
             if time.monotonic() > deadline:
                 sys.exit('로봇에 연결되지 않았습니다. 이 상태로 주행을 시작하지 마세요.')
         print('준비됨. Enter = 정지', flush=True)
         while not select.select([sys.stdin], [], [], 0)[0]:
-            rclpy.spin_once(node, timeout_sec=0.02)
+            executor.spin_once(timeout_sec=0.02)
 
         start = time.monotonic()
         last_cancel = -1.0
@@ -115,22 +121,29 @@ def main():
         while True:
             elapsed = time.monotonic() - start
             # Nav2(20Hz)가 취소되기 전까지 보내는 속도보다 자주 0을 보내 덮어쓴다.
-            node.send_zero()
+            for node in nodes:
+                node.send_zero()
             if elapsed - last_cancel > 0.2:
-                node.cancel_goals()
+                for node in nodes:
+                    node.cancel_goals()
                 last_cancel = elapsed
-            rclpy.spin_once(node, timeout_sec=0.01)
+            # 한 번에 한 건씩 처리하므로 로봇 수만큼 돌려야 odom이 밀리지 않는다.
+            for _ in nodes:
+                executor.spin_once(timeout_sec=0.01 / len(nodes))
             # 통신이 끊기면 마지막 속도가 그대로 남는다. 정지 명령 뒤에 받은 최근 값만 믿는다.
-            age = time.monotonic() - node.odom_time
-            fresh = node.odom_time > start and age < ODOM_TIMEOUT
-            if not stopped and elapsed > 0.1 and fresh and node.speed < 0.02:
+            # 여러 대면 가장 오래된 값과 가장 빠른 속도로 판단한다.
+            oldest = min(node.odom_time for node in nodes)
+            speed = max(node.speed for node in nodes)
+            age = time.monotonic() - oldest
+            fresh = oldest > start and age < ODOM_TIMEOUT
+            if not stopped and elapsed > 0.1 and fresh and speed < 0.02:
                 stopped = True
                 print(f'멈춤 확인 ({elapsed:.1f}초). 계속 정지 유지 중, 끝내려면 Ctrl+C', flush=True)
             elif stopped and age > ODOM_LOST:
                 stopped = warned = False
                 unsure_since = elapsed
                 print('로봇의 속도 값이 끊겨 정지를 확인할 수 없습니다.', flush=True)
-            elif stopped and node.speed > 0.05:
+            elif stopped and speed > 0.05:
                 stopped = False
                 print('다시 움직입니다! 로봇을 들어 올리세요.', flush=True)
             elif not stopped and not warned and elapsed - unsure_since > 1.0:
@@ -140,7 +153,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        node.destroy_node()
+        for node in nodes:
+            node.destroy_node()
         rclpy.try_shutdown()
 
 
