@@ -17,6 +17,9 @@
                실행: python3 robot/scripts/run_all.py sim   (또는 real)
                      가상 로봇을 바꾸려면 sim --robot robot11
                      두 대를 간격 2m로 함께 순찰시키려면 sim --pair
+                     모서리를 멈추지 않고 곡선으로 돌게 하려면 --curve(한 대만)
+                     여러 바퀴를 돌고 도킹하게 하려면 --laps 3(한 대만)
+                     robot/models/road_seg가 있으면 갓길 인식 모델도 쓴다(끄려면 --no-seg)
 ===============================================================================
 """
 
@@ -36,6 +39,8 @@ GAZEBO = ROBOT_DIR / 'ros2_ws/src/amr_gazebo'
 SETUP = ROBOT_DIR / 'ros2_ws/install/setup.bash'
 SEMANTIC_MAP = ROBOT_DIR / 'maps/semantic_map.json'
 SLAM_MAP = ROBOT_DIR / 'maps/AMR_Map.yaml'
+# 빨간 선을 색으로 못 찾을 때 쓰는 모델. Git에 없으므로 없는 PC에서는 쓰지 않는다.
+SEG_MODEL = ROBOT_DIR / 'models/road_seg'
 FASTDDS_REAL = ROBOT_DIR / 'ros2_ws/src/amr_navigation/config/fastdds_real.xml'
 FASTDDS_PAIR = ROBOT_DIR / 'ros2_ws/src/amr_navigation/config/fastdds_sim_pair.xml'
 # PC 안의 탐색 서버 주소. 로봇의 탐색 서버만 쓰면 PC 프로그램끼리도 무선을 거쳐 서로를 찾아,
@@ -67,14 +72,21 @@ def say(text, end='\n'):
 class Runner:
     """자식 프로그램을 관리한다. 필수 프로그램이 죽으면 SystemExit으로 전체를 끝낸다."""
 
-    def __init__(self, mode, log_dir, sim_robot='robot3', pair=False):
+    def __init__(self, mode, log_dir, sim_robot='robot3', pair=False, seg=True,
+                 curve=False, laps=0):
         """
         mode: 'sim' 또는 'real'. log_dir: 출력 기록 폴더. sim_robot: 움직일 가상 로봇.
 
         pair: 가상 로봇 두 대를 함께 순찰시킨다. 이때 RViz와 카메라 창은 뒤 로봇(R2)의 것이다.
+        curve: 모서리에서 멈춰 도는 대신 곡선으로 돈다.
+        laps: 도킹하기 전에 도는 바퀴 수. 0이면 지도 파일의 값.
+        seg: 모델 폴더가 있으면 갓길 인식 모델을 보조로 쓴다.
         """
         self.sim = mode == 'sim'
         self.pair = pair
+        self.curve = curve
+        self.laps = laps
+        self.seg_model = SEG_MODEL if seg and SEG_MODEL.is_dir() else ''
         self.robot = 'robot11' if pair or not self.sim else sim_robot
         # 정지, 순찰 요청, 준비 확인은 이 목록 전체에 한다.
         self.robots = ['robot11', 'robot3'] if pair else [self.robot]
@@ -380,8 +392,12 @@ class Runner:
             self.set_initial_pose()
             nav = ('shoulder_keepout.launch.py', f'namespace:={self.robot}')
         ready = [(f'[{robot}.{name}', text) for robot in self.robots for name, text in NAV_READY]
+        # 빈 값('seg_model:=')을 넘기면 launch가 오류로 켜지지 않는다.
+        seg = (f'seg_model:={self.seg_model}',) if self.seg_model else ()
         self.start_until_ready('갓길 주행', ready, 'ros2', 'launch', 'amr_navigation', *nav,
-                               f'semantic_map:={SEMANTIC_MAP}')
+                               f'semantic_map:={SEMANTIC_MAP}', *seg,
+                               f'curve_corners:={str(self.curve).lower()}',
+                               *([f'patrol_laps:={self.laps}'] if self.laps else []))
         if camera:
             topic = ['--topic', 'rgbd_camera/image'] if self.sim else []
             self.start('카메라', 'python3', SCRIPTS / 'view_red_line.py', self.robot, *topic)
@@ -461,10 +477,21 @@ def main():
                         help='sim에서 두 대를 간격 2m로 함께 순찰시킨다')
     parser.add_argument('--headless', action='store_true', help='sim에서 Gazebo 3D 창을 끈다')
     parser.add_argument('--no-camera', action='store_true', help='카메라 창을 띄우지 않는다')
+    parser.add_argument('--no-seg', action='store_true', help='갓길 인식 모델을 쓰지 않는다')
+    parser.add_argument('--curve', action='store_true',
+                        help='모서리에서 멈춰 도는 대신 곡선으로 돈다(시험 중)')
+    parser.add_argument('--laps', type=int, default=0,
+                        help='도킹하기 전에 도는 바퀴 수(기본은 semantic_map.json의 값)')
     args = parser.parse_args()
+    if args.laps < 0 or (args.laps and args.pair):
+        sys.exit('--laps는 1 이상이어야 하고, --pair와 함께 쓸 수 없습니다.')
     if args.pair and args.mode == 'real':
         # 두 PC의 ROS 도메인이 달라(계약서 1.1) 서로의 위치를 직접 받을 수 없다.
         sys.exit('--pair는 아직 sim에서만 됩니다. 실기는 PC 3가 상대 위치를 전달해 줘야 합니다.')
+    if args.pair and args.curve:
+        # 간격을 맞추느라 모서리 도중에 서면 곡선을 다시 시작하다 벽에 막혀, 멈춰 도는 것보다
+        # 느렸다(Gazebo 한 바퀴 127초 -> 144초, 실패 3번).
+        sys.exit('--curve는 아직 한 대 순찰에서만 됩니다. --pair와 함께 쓸 수 없습니다.')
     if not SETUP.exists():
         sys.exit('빌드가 필요합니다: cd robot/ros2_ws && colcon build')
     # R2의 도메인은 4로 고정(계약서). 시뮬레이션 터미널에서 real을 켜는 실수를 막는다.
@@ -481,7 +508,8 @@ def main():
     # 터미널 창을 닫아도(SIGHUP) 로봇을 세우고 끝낸다.
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGHUP, interrupt)
-    runner = Runner(args.mode, log_dir, args.robot, args.pair)
+    runner = Runner(args.mode, log_dir, args.robot, args.pair, not args.no_seg, args.curve,
+                    args.laps)
     try:
         runner.run(args.headless, not args.no_camera)
     except KeyboardInterrupt:

@@ -236,11 +236,13 @@ behavior_server:
     robot_base_frame: base_link
     transform_tolerance: 0.1
     simulate_ahead_time: 2.0
-    # 실기는 명령이 0.6초쯤 늦게 반영돼, 1.0으로 돌면 90도를 돌 때 31~42도를 더 돌았다.
-    # 더 도는 양은 속도에 비례하므로 절반으로 낮췄다. 바꾸면 launch의 spin_overshoot_deg도 맞춘다.
-    max_rotational_vel: 0.5
+    # 실기는 명령이 0.6초쯤 늦게 반영돼, 1.0으로 돌다가 급히 멈추면 90도를 돌 때 31~42도를 더
+    # 돌았다. 더 도는 양은 멈추기 직전의 속도가 정하므로, 중간은 빠르게(0.8) 돌고 끝의 45도쯤은
+    # 천천히 줄인다(0.4). 계산으로 지연 0.55초에서 4.5초 -> 3.4초, 더 도는 양은 19도 -> 15도다.
+    # 셋 중 하나라도 바꾸면 launch의 spin_overshoot_deg도 맞춘다.
+    max_rotational_vel: 0.8
     min_rotational_vel: 0.2
-    rotational_acc_lim: 3.2
+    rotational_acc_lim: 0.4
 
 waypoint_follower:
   ros__parameters:

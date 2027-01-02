@@ -29,6 +29,8 @@ def generate_launch_description():
     robots = [('robot3', 'leader', 'robot11'), ('robot11', 'follower', 'robot3')]
     return LaunchDescription([
         DeclareLaunchArgument('semantic_map', description='semantic_map.json 경로'),
+        DeclareLaunchArgument('seg_model', default_value=''),
+        DeclareLaunchArgument('curve_corners', default_value='false'),
         # 두 대면 프로그램이 32개를 넘어, 기본 설정으로는 일부가 서로를 찾지 못한다.
         SetEnvironmentVariable('FASTRTPS_DEFAULT_PROFILES_FILE',
                                str(share / 'config' / 'fastdds_sim_pair.xml')),
@@ -38,6 +40,8 @@ def generate_launch_description():
             launch_arguments={
                 'semantic_map': LaunchConfiguration('semantic_map'),
                 'robot': robot,
+                'seg_model': LaunchConfiguration('seg_model'),
+                'curve_corners': LaunchConfiguration('curve_corners'),
                 'pair_role': role,
                 'peer_status_topic': f'/{peer}/pair_status',
                 'mask_server': str(role == 'leader').lower()}.items())])

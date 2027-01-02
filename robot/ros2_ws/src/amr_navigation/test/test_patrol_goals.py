@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 import rclpy
 from rclpy.task import Future
-from std_msgs.msg import String
+from std_msgs.msg import Header, String
 
 
 class FakeGoal:
@@ -53,7 +53,7 @@ class FakeServer:
     """보낸 목표를 모아 두고, 수락 응답을 시험이 정한 때에 준다."""
 
     def __init__(self):
-        self.sent = []
+        self.sent, self.goals = [], []
 
     def server_is_ready(self):
         """항상 준비됨."""
@@ -61,6 +61,7 @@ class FakeServer:
 
     def send_goal_async(self, goal, feedback_callback=None):
         """목표를 기록하고 응답 대기 상태로 둔다."""
+        self.goals.append(goal)
         self.sent.append(Future())
         return self.sent[-1]
 
@@ -325,3 +326,160 @@ def test_single_robot_leaves_dock_front_to_nav2(node):
     node._route = [('도크 앞', 2.0, 2.0, 0.0)]
     near_corner(node, 0.05)
     assert not arrived
+
+
+@pytest.fixture
+def curve(pair):
+    """첫 지점 (1, 1)을 지나 (3.5, 1)로 가려는, 곡선 모드의 한 대 로봇."""
+    pair._role, pair._curve, pair._follow = '', True, FakeServer()
+    pair._dock_pose = (1.5, 1.5, 0.0)
+    pair._patrolling, pair._route = True, pair._plan_route()
+    while pair._route[0][1:3] != (3.5, 1.0):
+        pair._route.append(pair._route.pop(0))
+    pair._route = [r for r in pair._route if r[0] != '도크 앞'][:2] + [('도크 앞', 1.2, 1.5, 0.0)]
+    pair._straight = True
+    return pair
+
+
+def test_curve_waits_for_running_goal_then_passes_corner(curve):
+    """진행 중인 이동이 끝난 뒤에 곡선 길을 보내고, 충분히 돈 뒤에만 모서리를 지난 것으로 본다."""
+    running = curve._goal_handle = FakeGoal()
+    curve._go_to_next()
+    assert running.cancelled and not curve._follow.sent and not curve._nav.sent
+    running.finish()
+    assert len(curve._follow.sent) == 1
+    curve._map_pose = lambda: (3.3, 1.0, 0.0)
+    curve._check_state()
+    assert len(curve._route) == 3, '돌기 전에 지난 것으로 보면 안 된다'
+    curve._map_pose = lambda: (3.5, 1.3, 1.5)
+    curve._check_state()
+    assert len(curve._route) == 2 and curve._moving
+
+
+def test_curve_failure_falls_back_to_nav2(curve):
+    """곡선 길이 막히면 같은 지점까지 Nav2 길찾기로 가야 한다."""
+    curve._go_to_next()
+    reply(curve._follow.sent[0], FakeGoal()).finish(GoalStatus.STATUS_ABORTED)
+    assert curve._phase == 'wait'
+    curve._resume()
+    assert len(curve._nav.sent) == 1 and len(curve._follow.sent) == 1
+
+
+def test_stop_cancels_curve(curve):
+    """곡선 길을 가는 중에 정지하면 취소하고 다시 출발하지 않아야 한다."""
+    curve._go_to_next()
+    goal = reply(curve._follow.sent[0], FakeGoal())
+    curve._on_stop_patrol(None, SimpleNamespace(success=None))
+    goal.finish()
+    assert goal.cancelled and not curve._patrolling and not curve._nav.sent
+
+
+def test_curve_end_turns_to_dock(curve):
+    """곡선 길은 도크 앞에서 끝나고, 거기서 Nav2 이동 없이 도크 쪽으로 한 번에 돌아야 한다."""
+    curve._spin, curve._remaining_turn = FakeServer(), lambda: 1.5
+    curve._go_to_next()
+    goal = reply(curve._follow.sent[0], FakeGoal())
+    curve._route = curve._route[-1:]
+    end = curve._follow.goals[0].path.poses[-1].pose.position
+    assert (end.x, end.y) == pytest.approx((1.2, 1.5))
+    goal.finish(GoalStatus.STATUS_SUCCEEDED)
+    assert len(curve._spin.sent) == 1 and not curve._nav.sent
+
+
+def test_curve_stops_beside_dock(curve):
+    """도크 옆에 오면 옆으로 10cm 어긋나 있어도 이동을 끝내고, 끝난 뒤에 돌아야 한다."""
+    curve._spin, curve._remaining_turn = FakeServer(), lambda: 1.5
+    curve._go_to_next()
+    goal = reply(curve._follow.sent[0], FakeGoal())
+    curve._route = curve._route[-1:]
+    curve._map_pose = lambda: (1.1, 1.8, -1.5)
+    curve._check_state()
+    assert not goal.cancelled
+    curve._map_pose = lambda: (1.1, 1.6, -1.5)
+    curve._check_state()
+    assert goal.cancelled and not curve._spin.sent
+    goal.finish()
+    assert len(curve._spin.sent) == 1
+
+
+def test_curve_path_is_extended_at_corners(curve):
+    """길은 모서리 3개 앞까지만 보내고, 모서리를 지나면 멈추지 않고 이어 보내야 한다."""
+    curve._route = [('a', 3.5, 1.0, 1.57), ('b', 3.5, 3.0, 3.14),
+                    ('c', 1.0, 3.0, -1.57), ('d', 1.0, 1.0, 0.0), curve._route[-1]]
+    curve._go_to_next()
+    running = reply(curve._follow.sent[0], FakeGoal())
+    curve._map_pose = lambda: (3.5, 1.3, 1.5)
+    curve._check_state()
+    ends = [goal.path.poses[-1].pose.position for goal in curve._follow.goals]
+    assert [(end.x, end.y) for end in ends] == [
+        pytest.approx((1.0, 3.0)), pytest.approx((1.0, 1.0))]
+    assert not running.cancelled
+
+
+def test_curve_moves_dock_side_away(pair):
+    """도크 옆 직선(마지막 지점 -> 첫 지점)만 도크 반대쪽으로 옮겨야 한다."""
+    pair._move_dock_side()
+    assert pair._patrol_points == [
+        pytest.approx((1.35, 1.0)), (3.5, 1.0), (3.5, 3.0), pytest.approx((1.35, 3.0))]
+
+
+def test_curve_leaves_dock_before_turning(curve):
+    """도크가 옆 직선에서 멀면 먼저 직선까지 똑바로 나오고, 가까우면 바로 모서리로 가야 한다."""
+    curve._robot_xy = (0.5, 2.0)
+    name, x, y, yaw = curve._plan_route()[0]
+    assert (x, y, yaw) == pytest.approx((1.0, 2.0, -np.pi / 2)) and '통로' in name
+    curve._robot_xy = (0.8, 2.0)
+    assert curve._plan_route()[0][1:3] == (1.0, 1.0)
+
+
+def test_curve_takes_over_near_first_corner(curve):
+    """도크 옆 직선은 Nav2로 가다가, 모서리 가까이에서 이동을 끝내고 곡선 길로 바꿔야 한다."""
+    curve._straight = False
+    curve._go_to_next()
+    goal = reply(curve._nav.sent[0], FakeGoal())
+    near_corner(curve, 0.8)
+    assert not goal.cancelled
+    near_corner(curve, 0.55)
+    assert goal.cancelled and not curve._follow.sent
+    goal.finish()
+    assert len(curve._follow.sent) == 1
+
+
+def test_curve_slows_only_near_corner(curve):
+    """모서리 근처에서만 늦추고, 곡선 길이 끝나거나 멈추면 제한을 풀어야 한다."""
+    sent = []
+    curve._speed_limit = SimpleNamespace(publish=lambda msg: sent.append(msg.speed_limit))
+    curve._go_to_next()
+    curve._check_state()
+    curve._map_pose = lambda: (3.0, 1.0, 0.0)
+    curve._check_state()
+    curve.cancel_goal()
+    curve._check_state()
+    assert sent[0] == 0.0 and sent[1] > 0.0 and sent[-1] == 0.0
+
+
+def test_wall_moves_corner_without_stopping(curve):
+    """벽이 아는 것보다 가까우면 가던 길을 취소하지 않고, 더 일찍 도는 길로 바꿔야 한다."""
+    curve._go_to_next()
+    running = reply(curve._follow.sent[0], FakeGoal())
+    # 라이다는 로봇 중심보다 4cm 뒤에 달려 있다.
+    lidar = SimpleNamespace(translation=SimpleNamespace(x=2.66, y=1.0),
+                            rotation=SimpleNamespace(z=0.0, w=1.0))
+    curve._tf = SimpleNamespace(can_transform=lambda *_: True,
+                                lookup_transform=lambda *_: SimpleNamespace(transform=lidar))
+    angles = np.radians(np.arange(-40, 41))
+    # 모서리까지 0.8m인 줄 알지만 라이다에서 벽까지 1.04m라 실제로는 0.7m 남았다.
+    curve._scan = SimpleNamespace(
+        header=SimpleNamespace(frame_id='lidar', stamp=Header().stamp),
+        ranges=1.04 / np.cos(angles),
+        angle_min=angles[0], angle_increment=angles[1] - angles[0])
+    curve._map_pose = lambda: (2.7, 1.0, 0.0)
+    curve._check_state()
+    curve._check_state()
+    assert len(curve._follow.sent) == 2 and not running.cancelled
+    old, new = (max(p.pose.position.x for p in curve._follow.goals[i].path.poses
+                    if p.pose.position.y < 1.005) for i in (0, 1))
+    assert old - new == pytest.approx(0.1, abs=0.035)
+    # 바꾼 길이 수락되기 전에 정지해도 앞 목표까지 취소해야 한다.
+    curve.cancel_goal()
+    assert running.cancelled

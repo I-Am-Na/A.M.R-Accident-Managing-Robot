@@ -7,20 +7,25 @@
 [핵심 로직]    1) 금지구역 지도 수신 -> 2) 현재 위치/목표가 갓길 안인지 검사
                -> 3) navigate_to_pose 전송(회전 중이면 끝난 뒤) -> 4) 이탈 시 목표 취소
                순찰: 정해진 지점을 순서대로(반시계 방향) 도는 것이 최우선이다.
-               -> 5) 모서리에서 다음 방향으로 회전하고, 카메라 보정이 끝나면 전진.
+               -> 5) 모서리에서 다음 방향으로 회전하고, 카메라로 왼쪽 선을 확인하면 전진.
                선이 안 보여도 잠시 기다린 뒤 지점을 향해 계속 간다
+               (curve_corners: 멈추지 않고 둥근 길을 따라간다. 모서리 앞에서는
+                속도를 낮추고, 정면 벽까지 잰 거리로 도는 자리를 맞춘다.
+                도크 앞까지 멈추지 않는다)
                -> 6) 통신이 끊기면 멈춰서 기다렸다가 같은 지점으로 이어서 간다
                -> 7) 다 돌면 도크 앞으로 가서 도킹
                2대 순찰(pair_role 지정): 상대와의 간격 2m에 맞춰 속도를 줄이거나 멈춘다
 [입출력 계약]  - Input : /amcl_pose, /keepout_filter_mask, /clicked_point(RViz 시험용), /dock_status,
-                         /scan(끊김 확인용), line_aligned(line_tracker_node),
+                         /scan(끊김 확인, 모서리 앞 벽 거리), line_aligned(line_tracker_node),
                          ~/start_patrol, ~/stop_patrol(Trigger, WS 연결 전까지 쓰는 내부용),
                          peer_status(2대 순찰: 상대 상태, 계약서 telemetry 형식의 JSON)
-               - Output: /navigate_to_pose (Action), /dock (Action), spin(Nav2 내부 Action),
+               - Output: /navigate_to_pose (Action), follow_path(Nav2 내부 Action, 곡선 모드),
+                         /dock (Action), spin(Nav2 내부 Action),
                          line_tracker_node/save_image(Trigger, 내부용),
                          clear_entirely_*_costmap(Nav2 내부 서비스),
-                         2대 순찰: pair_status(자기 상태), speed_limit(Nav2 내부)
-[의존성/참고]  shoulder_zone.py, pair_gap.py, line_tracker_node.py,
+                         speed_limit(Nav2 내부, 곡선 모드와 2대 순찰),
+                         2대 순찰: pair_status(자기 상태)
+[의존성/참고]  shoulder_zone.py, pair_gap.py, curve_path.py, line_tracker_node.py,
                config/nav2_r2.yaml, interface-contract-v1.md 2장
 ===============================================================================
 """
@@ -30,13 +35,13 @@ import math
 import time
 
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PointStamped, PoseWithCovarianceStamped
+from geometry_msgs.msg import PointStamped, PoseStamped, PoseWithCovarianceStamped
 from irobot_create_msgs.action import Dock
 from irobot_create_msgs.msg import DockStatus
-from nav2_msgs.action import NavigateToPose, Spin
+from nav2_msgs.action import FollowPath, NavigateToPose, Spin
 from nav2_msgs.msg import SpeedLimit
 from nav2_msgs.srv import ClearEntireCostmap
-from nav_msgs.msg import OccupancyGrid
+from nav_msgs.msg import OccupancyGrid, Path
 import numpy as np
 import rclpy
 from rclpy.action import ActionClient
@@ -51,6 +56,7 @@ from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
+from amr_navigation.curve_path import round_path, turn_early, wall_ahead
 from amr_navigation.pair_gap import GapGate, LoopPath, make_status, read_status
 from amr_navigation.shoulder_zone import load_patrol_plan, ShoulderZone
 
@@ -75,8 +81,53 @@ CORNER_RADIUS = 0.15
 # 두 대로 순찰할 때의 모서리·도크 앞 도착 기준(m). 간격을 맞추느라 느리게 들어오면 관성으로 더 나아가지
 # 않아, 15cm 앞에서 그대로 돌고 빨간 선 모서리에 몸체가 닿는다. Nav2 도착 기준 8cm보다는 크게 둔다.
 PAIR_CORNER_RADIUS = 0.10
-# 모서리에서 회전한 뒤 카메라 보정(line_aligned)을 기다리는 시간(초). 보통 1~2초, 영상이
-# 초당 2장이면 4~5초 걸린다. 카메라는 보조이므로, 이 시간이 지나면 보정 없이도 출발한다.
+# 곡선 모드에서 도크 옆 직선을 도크 반대쪽으로 옮기는 거리(m). 원래 자리는 주차한 로봇과 겹쳐서 멈추고
+# 돌아가야 한다. 옮기면 몸체 사이가 16cm쯤 떨어진다. 이 직선은 갓길 폭이 1.3m라 옮길 자리가 있다.
+DOCK_SIDE_SHIFT = 0.35
+# 도크에서 나올 때는 로봇마다 위치와 방향이 달라 Nav2가 길을 찾고, 첫 모서리에 이만큼(m) 가까워지면
+# 곡선 길로 바꾼다. 원호가 시작되기 전에 속도를 되찾을 만큼은 앞이어야 한다.
+CURVE_TAKEOVER = 0.75
+# 도크 옆 직선은 카메라로 볼 선이 없어 로봇이 아는 위치가 실제보다 10cm쯤 뒤처진다(Gazebo). 그만큼
+# 늦게 돌아 벽에 붙으므로, 이 직선 다음의 모서리는 더 일찍(m) 돈다. 정면 벽을 재기 전까지 쓴다.
+CURVE_BLIND_EARLY = 0.10
+# 정면 벽을 잰 뒤에도 그 모서리에서는 이만큼(m) 더 일찍 돈다. 돌고 나서도 옆 위치가 벽 쪽으로 몇 cm
+# 어긋나 있어 벽을 스쳤고, 안쪽 빨간 선까지는 40cm 넘게 남았다(Gazebo).
+CURVE_BLIND_MARGIN = 0.05
+# 도크가 그 직선에서 이보다(m) 멀면, 먼저 직선으로 똑바로 나온 뒤 모서리로 간다. 바로 가면 비스듬히
+# 지나면서 옆에 주차한 로봇에 몸체가 닿을 만큼 붙었다(중심 거리 33cm, Gazebo).
+ENTRY_OFFSET = 0.3
+# 나오는 동안에는 이만큼(m) 남았을 때 곡선 길로 바꾼다. 그 전에 Nav2가 도크를 등지게 돌려 둔다.
+ENTRY_TAKEOVER = 0.45
+# 긴 직선에서는 로봇이 아는 앞뒤 위치가 25cm까지 뒤처졌다(Gazebo). 그러면 늦게 돌아 벽에 막히므로,
+# 모서리 앞에서 라이다로 정면 벽까지의 거리를 직접 재서 도는 자리를 맞춘다.
+# 모서리 지점은 벽에서 갓길 폭(60cm)의 절반만큼 떨어져 있다.
+CORNER_WALL = 0.30
+# 도크 옆 직선으로 들어가는 마지막 모서리만 벽에서 더 멀다(옮기기 전 45cm + DOCK_SIDE_SHIFT).
+DOCK_CORNER_WALL = 0.45 + DOCK_SIDE_SHIFT
+# 모서리까지 이 거리(m)일 때만 잰다. 더 가까우면 이미 돌기 시작할 때라 길을 바꾸기 늦다.
+WALL_RANGE = (0.35, 1.00)
+# 이 각도(rad)보다 틀어져 있으면 도는 중이라 정면 벽이 아니다.
+WALL_ANGLE = math.radians(10)
+# 이보다(m) 크게 어긋나면 벽이 아니라 앞을 막은 물체로 보고 쓰지 않는다. 물체는 Nav2가 보고 멈춘다.
+WALL_MAX_SHIFT = 0.35
+# 차이가 이만큼(m) 바뀔 때만 길을 새로 보낸다. 측정 오차(2cm 안팎)마다 보내지 않기 위해서다.
+WALL_MIN_CHANGE = 0.03
+# 모서리에 이만큼(m) 가까워지면 속도를 이 비율(%)로 낮춘다. 로봇은 속도에 비례해 먼 곳을 보고
+# 따라가므로, 늦춰야 작은 반경으로 돈다. 명령이 늦게 닿아 더 나가는 거리도 함께 준다.
+CURVE_SLOW_RANGE = 0.75
+CURVE_SPEED = 65.0
+# 곡선 모드에서 모서리를 지났다고 보는 기준: 모서리와의 거리(m)와 다음 방향까지 남은 각도(rad).
+# 거리만 보면 돌기도 전에 지난 것이 되어, 그때 간격 때문에 섰다가 가면 안쪽 빨간 선을 가로지른다.
+CURVE_NEAR = 0.6
+CURVE_TURNED = math.radians(20)
+# 곡선 길은 앞의 모서리 이만큼까지만 보내고, 지날 때마다 이어 보낸다. 한 바퀴를 다 보내면 길의 끝(도크
+# 앞)이 출발한 자리와 겹쳐, 주행 서버가 나오자마자 도착한 것으로 본다.
+CURVE_AHEAD = 3
+# 곡선 모드에서 도크 앞까지 이만큼(m) 남으면 도착으로 본다. Nav2 기준(8cm, 7도)에 맞추게 두면 위치
+# 추정이 흔들릴 때마다 좌우로 헤매다 실패하기도 했다. 어긋난 몇 cm는 도킹하면서 맞춘다.
+DOCK_FRONT_RANGE = 0.12
+# 모서리에서 회전한 뒤 카메라 확인(line_aligned)을 기다리는 시간(초). 보통 1초 안, 영상이
+# 초당 2장이면 2초쯤 걸리고, 크게 틀어졌으면 고치고 다시 재느라 두 배쯤 걸린다. 카메라는 보조이므로, 이 시간이 지나면 보정 없이도 출발한다.
 LOOK_TIMEOUT = 7.0
 # 회전 후 방향이 이보다(rad) 틀어져 있으면 출발하지 않고 다시 돈다. 통신이 늦으면 회전을 제때
 # 멈추지 못해 30도쯤 더 돌기도 하는데, 그대로 가면 갓길 선을 밟는다. 더 작게 잡으면 spin이
@@ -87,7 +138,7 @@ TURN_TOLERANCE = math.radians(15)
 MIN_SPIN = math.radians(2)
 # 한 모서리에서 다시 도는 최대 횟수. 넘으면 그대로 출발한다(Nav2가 가면서 방향을 맞춘다).
 MAX_EXTRA_TURNS = 3
-# 90도 회전은 4초쯤 걸린다. 바퀴가 헛도는 등으로 이 시간(초)을 넘기면 실패로 본다.
+# 90도 회전은 3초쯤 걸린다. 바퀴가 헛도는 등으로 이 시간(초)을 넘기면 실패로 본다.
 SPIN_TIMEOUT = 10.0
 # 회전 취소를 기다리는 여유(초). 회전은 SPIN_TIMEOUT이면 스스로 끝나므로, 그 뒤로 이만큼 더
 # 지나도 끝났다는 응답이 없으면 응답을 잃은 것으로 보고 새 목표를 포기한다.
@@ -129,6 +180,9 @@ class PatrolAndDeployNode(Node):
         path = self.declare_parameter('semantic_map', '').value
         self._patrol_points, self._patrol_laps, self._dock_pose = (
             load_patrol_plan(path, self.get_namespace().strip('/')) if path else ([], 1, None))
+        # 0이면 지도 파일의 바퀴 수를 쓴다.
+        self._patrol_laps = (
+            self.declare_parameter('patrol_laps', 0).value or self._patrol_laps)
         # 순찰에서 남은 이동 목록 [(이름, x, y, 다음 방향 yaw), ...].
         self._route = []
         self._patrolling = False
@@ -154,6 +208,20 @@ class PatrolAndDeployNode(Node):
         # 가상 도크는 도킹 센서가 없어, 주차 목표에 도착한 것을 도킹으로 본다.
         self._parking = False
         self._parked = False
+        # True면 모서리에서 멈추지 않고, 미리 만든 곡선 길을 따라 돈다.
+        self._curve = self.declare_parameter('curve_corners', False).value
+        if self._curve and len(self._patrol_points) > 2:
+            self._move_dock_side()
+        # 모서리를 일찍 도는 거리(m). 명령이 늦는 정도에 따라 다르므로 launch에서 정한다.
+        self._curve_early = self.declare_parameter('curve_early', 0.0).value
+        # 지금 정해 둔 속도 제한(%). 0은 Nav2에서 '제한 없음'이다. 보낸 시각과 함께 기억한다.
+        self._curve_limit = (0.0, -math.inf)
+        # 다음 모서리를 curve_early보다 더 일찍 도는 거리(m). 정면 벽을 재서 정한다.
+        self._curve_shift = 0.0
+        self._scan = None
+        # 곡선 길을 가는 중인지, 곡선 길이 막혀 다음 모서리까지 평소 방식으로 가야 하는지.
+        self._curving = False
+        self._curve_blocked = False
         self._setup_pair()
         self._dock = ActionClient(self, Dock, 'dock')
         self.create_subscription(
@@ -176,6 +244,7 @@ class PatrolAndDeployNode(Node):
 
         self._nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self._spin = ActionClient(self, Spin, 'spin')
+        self._follow = ActionClient(self, FollowPath, 'follow_path')
         self._tf = Buffer()
         self._listener = TransformListener(self._tf, self)
         # 두 토픽은 값이 바뀔 때만 발행되므로, 늦게 켜져도 마지막 값을 받는 QoS를 쓴다.
@@ -185,6 +254,15 @@ class PatrolAndDeployNode(Node):
         self.create_subscription(
             PoseWithCovarianceStamped, 'amcl_pose', self._on_pose, latched)
         self.create_subscription(PointStamped, 'clicked_point', self._on_click, 10)
+
+    def _move_dock_side(self):
+        """도크 옆 직선의 양 끝(마지막 지점과 첫 지점)을 도크에서 먼 쪽 이웃 지점으로 옮긴다."""
+        points = self._patrol_points
+        moved = []
+        for (x, y), (to_x, to_y) in ((points[0], points[1]), (points[-1], points[-2])):
+            part = DOCK_SIDE_SHIFT / math.dist((x, y), (to_x, to_y))
+            moved.append((x + part * (to_x - x), y + part * (to_y - y)))
+        self._patrol_points = [moved[0], *points[1:-1], moved[1]]
 
     def _setup_pair(self):
         """
@@ -204,6 +282,7 @@ class PatrolAndDeployNode(Node):
         self._pair_speed = 1.0
         self._pair_problem = ''
         self._sent_speed = (None, 0.0)
+        self._speed_limit = self.create_publisher(SpeedLimit, 'speed_limit', 1)
         if not self._role:
             return
         if len(self._patrol_points) < 2:
@@ -214,7 +293,6 @@ class PatrolAndDeployNode(Node):
         # 밀린 옛 상태를 차례로 읽지 않도록 가장 최근 값만 주고받는다.
         latest = QoSProfile(depth=1, reliability=qos_profile_sensor_data.reliability)
         self._status = self.create_publisher(String, 'pair_status', latest)
-        self._speed_limit = self.create_publisher(SpeedLimit, 'speed_limit', 1)
         self.create_subscription(String, 'peer_status', self._on_peer, latest)
 
     def _on_mask(self, msg):
@@ -292,6 +370,7 @@ class PatrolAndDeployNode(Node):
                 response.message = f'갓길 밖이거나 경계에 너무 가까운 지점: {blocked[0]}'
             else:
                 self._route = route
+                self._curve_blocked = False
                 self._phase = 'go'
                 self._straight = False
                 self._patrol_failures = 0
@@ -317,13 +396,17 @@ class PatrolAndDeployNode(Node):
         가장 가까운 지점에서 시작해 정해진 바퀴를 돌고 도크 앞까지 가는 목록을 만든다.
 
         2대일 때는 도는 방향으로 다음 지점에서 시작한다. 가까운 지점이 뒤쪽이면 한 대만 거꾸로
-        가서 서로 마주치기 때문이다.
+        가서 서로 마주치기 때문이다. 곡선 모드도 같다. 뒤쪽 지점에 들르면 거기서 멈춰 돌아서야 한다.
         """
         points = self._patrol_points
         count = len(points)
-        start = (self._loop.next_point(*self._robot_xy) if self._role else
+        start = (LoopPath(points).next_point(*self._robot_xy) if self._role or self._curve else
                  min(range(count), key=lambda i: math.dist(points[i], self._robot_xy)))
         route = []
+        if self._curve and not self._role and start == 0 and count > 2:
+            entry = self._entry_point()
+            if entry is not None:
+                route.append(('도크 앞 통로', *entry))
         for step in range(count * self._patrol_laps):
             x, y = points[(start + step) % count]
             following = points[(start + step + 1) % count]
@@ -336,6 +419,16 @@ class PatrolAndDeployNode(Node):
                           y - DOCK_APPROACH * math.sin(yaw), yaw))
         return route
 
+    def _entry_point(self):
+        """도크에서 옆 직선으로 똑바로 나온 자리와 그다음 방향 (x, y, yaw). 이미 가까우면 None."""
+        (x, y), (to_x, to_y) = self._patrol_points[-1], self._patrol_points[0]
+        yaw = math.atan2(to_y - y, to_x - x)
+        dx, dy = self._robot_xy[0] - x, self._robot_xy[1] - y
+        if abs(dy * math.cos(yaw) - dx * math.sin(yaw)) <= ENTRY_OFFSET:
+            return None
+        ahead = dx * math.cos(yaw) + dy * math.sin(yaw)
+        return x + ahead * math.cos(yaw), y + ahead * math.sin(yaw), yaw
+
     def _go_to_next(self):
         """남은 목록의 첫 지점으로 출발한다. 보낼 수 없는 상태면 순찰을 끝낸다."""
         if self._role and self._pair_speed == 0.0:
@@ -343,6 +436,11 @@ class PatrolAndDeployNode(Node):
             return
         name, x, y, yaw = self._route[0]
         self.get_logger().info(f'{name}(으)로 이동')
+        points = self._curve_points() if self._straight else []
+        self._curve_shift = 0.0
+        if points and self._follow.server_is_ready() and not self._reject_reason(x, y, False):
+            self._follow_curve(points)
+            return
         if not self.send_shoulder_goal(x, y, yaw):
             self._end_patrol('목표를 보낼 수 없습니다.')
 
@@ -391,7 +489,7 @@ class PatrolAndDeployNode(Node):
         """순찰은 유지한 채 진행 중인 Nav2 목표만 취소한다. 취소 결과는 무시된다."""
         # 번호를 올려야 취소 결과를 '외부의 정지 명령'으로 착각해 순찰을 끝내지 않는다.
         self._goal_id += 1
-        self._moving = False
+        self._moving = self._curving = False
         if self._goal_handle is not None:
             self._goal_handle.cancel_goal_async()
             self._goal_handle = None
@@ -429,7 +527,8 @@ class PatrolAndDeployNode(Node):
             self._go_to_next()
 
     def _on_scan(self, msg):
-        """라이다 값의 측정 시각만 기억한다."""
+        """라이다 값과 측정 시각을 기억한다."""
+        self._scan = msg
         self._scan_stamp = Time.from_msg(msg.header.stamp)
 
     def _data_age(self):
@@ -463,6 +562,10 @@ class PatrolAndDeployNode(Node):
             self._last_stale = now
         elif self._fresh_since is None:
             self._fresh_since = now
+        if self._curving:
+            self._check_curve()
+        if self._curve:
+            self._limit_curve_speed(now)
         if self._role:
             self._check_pair(now)
         if not self._patrolling or self._phase not in ('look', 'wait'):
@@ -718,6 +821,7 @@ class PatrolAndDeployNode(Node):
     def _advance(self):
         """현재 지점을 끝내고 다음 지점으로 간다. 남은 지점이 없으면 도킹한다."""
         self._phase = 'go'
+        self._curve_blocked = False
         self._route.pop(0)
         if self._route:
             self._go_to_next()
@@ -727,7 +831,7 @@ class PatrolAndDeployNode(Node):
         self._start_docking()
 
     def _on_aligned(self, msg):
-        """모서리에서 기다리는 중에 위치가 왼쪽 선과 맞았다는 알림이 오면 출발한다."""
+        """모서리에서 기다리는 중에 위치가 왼쪽 선과 맞았다는(곧 맞는다는) 알림이 오면 출발한다."""
         if msg.data and self._patrolling and self._phase == 'look':
             self.get_logger().info('왼쪽 갓길 선 확인')
             self._leave_corner()
@@ -813,6 +917,7 @@ class PatrolAndDeployNode(Node):
 
         self._goal_id += 1
         self._moving = True
+        self._curving = False
         if self._spins:
             # spin과 이동은 서로 다른 서버라 Nav2가 알아서 바꿔 주지 않는다. 바로 보내면 두
             # 명령이 동시에 바퀴로 나간다. 아직 수락 전인 회전은 _on_goal_response가 취소한다.
@@ -864,14 +969,174 @@ class PatrolAndDeployNode(Node):
             return
         position = message.feedback.current_pose.pose.position
         distance = math.dist((position.x, position.y), self._route[0][1:3])
+        entering = self._route[0][1:3] not in self._patrol_points
         if (self._straight and message.feedback.distance_remaining
                 > DETOUR_RATIO * distance + DETOUR_MARGIN):
             self._refuse_detour()
+        elif (self._curve and distance <= (ENTRY_TAKEOVER if entering else CURVE_TAKEOVER)
+                and len(self._route) > 1 and self._follow.server_is_ready()
+                and (points := self._curve_points())):
+            self._straight, self._curve_shift = True, 0.0 if entering else CURVE_BLIND_EARLY
+            self._follow_curve(points)
         elif self._role:
             if distance <= PAIR_CORNER_RADIUS:
                 self._arrive()
         elif len(self._route) > 1 and distance <= CORNER_RADIUS:
             self._arrive()
+
+    def _curve_points(self):
+        """
+        곡선 길이 지나갈 지점 [(x, y), ...]. 지금은 곡선으로 갈 수 없으면 빈 목록.
+
+        마지막 모서리 다음은 도크 앞까지 이어, 도크 앞에서만 멈추게 한다. 모서리가 더 남았으면
+        CURVE_AHEAD개까지만 준다.
+        """
+        here = self._map_pose()
+        corners = self._route[:-1] if self._dock_pose is not None else self._route
+        if not self._curve or self._curve_blocked or here is None or not corners:
+            return []
+        return [here[:2], *[(x, y) for _, x, y, _ in self._route[:CURVE_AHEAD]]]
+
+    def _follow_curve(self, points, replace=False):
+        """
+        points를 둥글게 이은 길을 Nav2의 주행 서버에 바로 보낸다.
+
+        Nav2의 길찾기를 거치지 않아 장애물을 돌아가지는 못한다. 막히면 주행 서버가 멈추고 실패를
+        알리며, 그때는 다음 모서리까지 평소 방식(길찾기 + 멈춰서 회전)으로 간다.
+
+        replace: 가고 있는 곡선 길을 멈추지 않고 새 길로 바꾼다.
+        """
+        path = Path()
+        path.header.frame_id = 'map'
+        path.header.stamp = self.get_clock().now().to_msg()
+        for x, y, yaw in round_path(turn_early(points, self._curve_early, self._curve_shift)):
+            pose = PoseStamped(header=path.header)
+            pose.pose.position.x, pose.pose.position.y = x, y
+            pose.pose.orientation.z = math.sin(yaw / 2.0)
+            pose.pose.orientation.w = math.cos(yaw / 2.0)
+            path.poses.append(pose)
+        goal = FollowPath.Goal(path=path, controller_id='FollowCurve')
+        self._goal_id += 1
+        self._moving = self._curving = True
+        if replace:
+            # 먼저 취소하면 그사이 멈춘다. 새 길을 보내면 주행 서버가 달리면서 바꾼다. 앞 목표의
+            # 기록은 수락 전까지 남겨, 거절되거나 그사이 정지 명령이 와도 취소할 수 있게 한다.
+            self._send_curve(self._goal_id, goal)
+            return
+        handle, self._goal_handle = self._goal_handle, None
+        if handle is None:
+            self._send_curve(self._goal_id, goal)
+            return
+        # Nav2의 이동이 끝나기 전에 보내면, 그 이동이 실패로 처리돼 복구 동작이 함께 나간다.
+        handle.get_result_async().add_done_callback(
+            lambda _, goal_id=self._goal_id: self._send_curve(goal_id, goal))
+        handle.cancel_goal_async()
+
+    def _send_curve(self, goal_id, goal):
+        """곡선 길을 보낸다. 앞 이동이 끝나기를 기다리는 사이 정지됐으면 보내지 않는다."""
+        if goal_id != self._goal_id or not self._patrolling:
+            return
+        self._follow.send_goal_async(goal).add_done_callback(
+            partial(self._on_goal_response, goal_id))
+        self.get_logger().info(f'곡선 길 전송 (모서리 {len(self._route) - 1}곳)')
+
+    def _check_curve(self):
+        """곡선 길을 가는 중에 모서리를 지났으면 남은 목록에서 뺀다. 멈추지 않는다."""
+        here = self._map_pose()
+        if here is None or not self._route:
+            return
+        if len(self._route) == 1:
+            if self._dock_pose is not None and self._beside_dock(here):
+                self._face_dock()
+            return
+        name, x, y, yaw = self._route[0]
+        turn = math.atan2(math.sin(yaw - here[2]), math.cos(yaw - here[2]))
+        if math.dist(here[:2], (x, y)) <= CURVE_NEAR and abs(turn) <= CURVE_TURNED:
+            self._route.pop(0)
+            self._curve_shift = 0.0
+            self.get_logger().info(f'{name} 모서리를 곡선으로 통과')
+            if len(self._route) >= CURVE_AHEAD and self._goal_handle is not None:
+                self._follow_curve(self._curve_points(), replace=True)
+        else:
+            self._aim_corner(here, (x, y))
+
+    def _beside_dock(self, here):
+        """도크 옆 직선을 따라 도크 앞까지 DOCK_FRONT_RANGE 안으로 왔으면 True. 옆으로 어긋난 것은 안 본다."""
+        (x, y), (to_x, to_y) = self._patrol_points[-1], self._patrol_points[0]
+        yaw = math.atan2(to_y - y, to_x - x)
+        _, x, y, _ = self._route[0]
+        left = (x - here[0]) * math.cos(yaw) + (y - here[1]) * math.sin(yaw)
+        return left <= DOCK_FRONT_RANGE and math.dist(here[:2], (x, y)) <= CURVE_NEAR
+
+    def _face_dock(self):
+        """
+        도크 앞에서 이동을 끝내고 도크 쪽으로 한 번에 돈다.
+
+        Nav2로 돌면 위치 추정이 밀려 좌우로 번갈아 돈다(_turn 참고, Gazebo에서 10~25초).
+        """
+        self._curving = False
+        self._phase = 'turn'
+        self._extra_turns = 0
+        self.get_logger().info('도크 앞 도착. 도크 쪽으로 회전')
+        self._turn()
+
+    def _aim_corner(self, here, corner):
+        """
+        정면 벽까지 잰 거리로 다음 모서리에서 도는 자리를 맞춘다. 벽을 못 재면 그대로 둔다.
+
+        로봇이 아는 위치는 고치지 않는다. 지도의 벽이 실제와 조금 달라, 고쳐도 되돌아가기 때문이다.
+        """
+        if (corner not in self._patrol_points or self._scan is None
+                or self._goal_handle is None):
+            return
+        index = self._patrol_points.index(corner)
+        last = index == len(self._patrol_points) - 1
+        before = self._patrol_points[index - 1]
+        heading = math.atan2(corner[1] - before[1], corner[0] - before[0])
+        off = math.atan2(math.sin(heading - here[2]), math.cos(heading - here[2]))
+        if abs(off) > WALL_ANGLE:
+            return
+        try:
+            # 라이다는 로봇 중심보다 4cm 뒤에 있고, 값이 오는 동안에도 로봇은 3cm쯤 나아간다.
+            # 그래서 잰 순간의 라이다 위치를 쓴다. 그때의 위치가 아직 없으면 가장 최근 것을 쓴다.
+            frame, stamp = self._scan.header.frame_id, Time.from_msg(self._scan.header.stamp)
+            if not self._tf.can_transform('map', frame, stamp):
+                stamp = Time()
+            lidar = self._tf.lookup_transform('map', frame, stamp).transform
+        except TransformException:
+            return
+        lidar_yaw = 2 * math.atan2(lidar.rotation.z, lidar.rotation.w)
+        wall = wall_ahead(self._scan.ranges, self._scan.angle_min, self._scan.angle_increment,
+                          heading - lidar_yaw)
+        if wall is None:
+            return
+        left = wall - (DOCK_CORNER_WALL if last else CORNER_WALL)
+        if not WALL_RANGE[0] <= left <= WALL_RANGE[1]:
+            return
+        known = ((corner[0] - lidar.translation.x) * math.cos(heading)
+                 + (corner[1] - lidar.translation.y) * math.sin(heading))
+        shift = known - left
+        if index == 0:  # 도크 옆 직선(마지막 지점 -> 첫 지점)의 끝
+            shift += CURVE_BLIND_MARGIN
+        if abs(shift) > WALL_MAX_SHIFT or abs(shift - self._curve_shift) < WALL_MIN_CHANGE:
+            return
+        points = self._curve_points()
+        if points:
+            self._curve_shift = shift
+            self.get_logger().info(f'정면 벽 {wall:.2f}m. 모서리를 {shift * 100:+.0f}cm 일찍 돈다')
+            self._follow_curve(points, replace=True)
+
+    def _limit_curve_speed(self, now):
+        """곡선 길에서 모서리 근처면 속도를 낮추고, 아니면 제한을 푼다. 유실에 대비해 1초마다 보낸다."""
+        here = self._map_pose()
+        slow = (self._curving and len(self._route) > 1 and here is not None
+                and math.dist(here[:2], self._route[0][1:3])
+                <= CURVE_SLOW_RANGE + max(0.0, self._curve_shift))
+        limit, (sent, when) = CURVE_SPEED if slow else 0.0, self._curve_limit
+        if limit == sent and now - when < 1.0:
+            return
+        self._speed_limit.publish(SpeedLimit(percentage=True, speed_limit=limit))
+        self._curve_limit = (limit, now)
 
     def _refuse_detour(self):
         """반대 방향으로 도는 경로를 따라가지 않고 다시 계획시킨다. 반복되면 순찰을 끝낸다."""
@@ -883,6 +1148,7 @@ class PatrolAndDeployNode(Node):
         if goal_id != self._goal_id:
             return
         self._moving = False
+        curving, self._curving = self._curving, False
         self._goal_handle = None
         status = future.result().status
         turning = self._patrolling and self._phase == 'turn'
@@ -894,7 +1160,13 @@ class PatrolAndDeployNode(Node):
         if self._parking:
             self._parking = False
             self._parked = status == GoalStatus.STATUS_SUCCEEDED
-        if self._patrolling:
+        if self._patrolling and curving and status == GoalStatus.STATUS_SUCCEEDED:
+            if len(self._route) == 1 and self._dock_pose is not None:
+                self._face_dock()
+            else:
+                self._go_to_next()
+        elif self._patrolling:
+            self._curve_blocked |= curving
             self._continue_patrol(status)
 
 

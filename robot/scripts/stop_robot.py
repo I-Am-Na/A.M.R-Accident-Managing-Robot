@@ -50,6 +50,8 @@ class StopRobot(Node):
         # 순찰은 모서리에서 Nav2의 spin을 직접 쓰므로 이동 취소만으로는 회전이 멈추지 않는다.
         self._cancel_spin = self.create_client(CancelGoal, 'spin/_action/cancel_goal')
         # 도킹 중에는 Create3가 스스로 움직이므로 Nav2 취소만으로는 멈추지 않는다.
+        # 곡선 주행(run_all.py --curve)은 navigate_to_pose를 거치지 않아 따로 취소한다.
+        self._cancel_curve = self.create_client(CancelGoal, 'follow_path/_action/cancel_goal')
         self._cancel_dock = self.create_client(CancelGoal, 'dock/_action/cancel_goal')
         self._cancel_undock = self.create_client(CancelGoal, 'undock/_action/cancel_goal')
         # 순찰 중 카메라로 선을 확인하는 동안에는 취소할 목표가 없어, 순찰 자체를 끝낸다.
@@ -77,6 +79,8 @@ class StopRobot(Node):
             self._cancel.call_async(CancelGoal.Request())
         if self._cancel_spin.service_is_ready():
             self._cancel_spin.call_async(CancelGoal.Request())
+        if self._cancel_curve.service_is_ready():
+            self._cancel_curve.call_async(CancelGoal.Request())
         if self._cancel_dock.service_is_ready():
             self._cancel_dock.call_async(CancelGoal.Request())
         if self._cancel_undock.service_is_ready():

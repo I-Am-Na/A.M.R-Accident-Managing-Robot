@@ -82,6 +82,10 @@ def launch_setup(context):
                 'namespace': robot,
                 'camera_topic': 'rgbd_camera/image',  # 가상 카메라는 압축하지 않은 영상만 낸다
                 'spin_overshoot_deg': '0.0',  # 가상 로봇은 명령이 늦지 않아 거의 더 돌지 않는다
+                'curve_early': '0.05',  # 가상 로봇은 명령이 늦지 않아 조금만 일찍 돈다
+                'seg_model': LaunchConfiguration('seg_model'),
+                'curve_corners': LaunchConfiguration('curve_corners'),
+                'patrol_laps': LaunchConfiguration('patrol_laps'),
                 'pair_role': LaunchConfiguration('pair_role'),
                 'peer_status_topic': LaunchConfiguration('peer_status_topic'),
                 'mask_server': LaunchConfiguration('mask_server'),
@@ -94,6 +98,9 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('semantic_map', description='semantic_map.json 경로'),
         DeclareLaunchArgument('robot', default_value='robot11', choices=['robot3', 'robot11']),
+        DeclareLaunchArgument('seg_model', default_value=''),
+        DeclareLaunchArgument('curve_corners', default_value='false'),
+        DeclareLaunchArgument('patrol_laps', default_value='0'),
         # 아래 셋은 sim_pair.launch.py가 두 대를 켤 때만 바꾼다.
         DeclareLaunchArgument('pair_role', default_value=''),
         DeclareLaunchArgument('peer_status_topic', default_value='peer_status'),
