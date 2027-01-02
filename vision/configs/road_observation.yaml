@@ -10,4 +10,4 @@ road_observation_node:
     camera_topic: /robot3/oakd/rgb/image_raw/compressed    # 실제 로봇은 이름이 앞에 붙음
     output_topic: /robot1/vision/road_observation
     weights: vision/models/road_seg
-    stale_seconds: 1.0      # 새 영상이 이만큼 안 오면 valid=false
+    stale_seconds: 0.5      # 이보다 늦거나 끊기면 valid=false. 팀 기준: 지연 0.5초 초과 시 UNKNOWN

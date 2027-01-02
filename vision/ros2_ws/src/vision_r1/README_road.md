@@ -8,10 +8,13 @@
 1. **학습된 모델 받기**: Git에 올리지 않으므로 Superthread의 **"Vision model 파일"** 페이지에서 `road_seg_model.zip`을 내려받아, 저장소 맨 위 폴더로 옮긴 뒤 풉니다.
 
    ```bash
-   unzip road_seg_model.zip -d vision/models
+   unzip -o road_seg_model.zip -d vision/models
    ```
 
    `vision/models/road_seg/` 안에 `config.json`과 `model.safetensors`가 **둘 다** 있어야 합니다.
+   **이미 쓰고 있다면** 같은 명령으로 덮어쓰고 노드를 다시 켜면 됩니다. 코드와 입력(640x480)은 그대로입니다.
+   2027-01-02 모델인지 확인하려면 `sha256sum vision/models/road_seg/model.safetensors`의 앞 8자리가 `495c05db`인지 봅니다 (이전 모델은 `0ec0132e`).
+
    이 파일은 커밋하지 마세요. `.safetensors`는 자동으로 막히지 않으니 `git add .` 대신 파일을 골라 추가하세요.
 
 2. **설치**: PyTorch를 그래픽카드에 맞게 먼저 설치한 뒤 실행합니다.
@@ -61,7 +64,7 @@ ros2 topic echo /robot1/vision/road_observation --field data --full-length
 | `lane_unknown` | 도로와 갓길만 확실함. 모퉁이, 교차로, 켠 직후에는 정상 | |
 | `floor_unclear` | 벽만 보이거나 판단이 엇갈림 | |
 | `image_size` | 카메라가 640x480이 아님 | 로봇을 다시 켜면 704x704로 돌아가니 640x480으로 맞추기 |
-| `image_late` | 영상이 1초 넘게 늦게 옴 | 네트워크와 시각 동기화 확인 |
+| `image_late` | 영상이 0.5초 넘게 늦게 옴 | 네트워크와 시각 동기화 확인 |
 | `no_image` | 영상이 안 옴 | `camera_topic`과 `ROS_DOMAIN_ID` 확인 |
 
 ### `regions` (차로·갓길 영역)
@@ -87,7 +90,7 @@ lane = next((n for n, p in msg["regions"].items() if n.startswith("lane_")
 
 ## 4. 되는 것과 안 되는 것
 
-- 3차로, 2차로 직선: 도로, 갓길, 차로를 구분합니다. 2차로는 확인한 사진이 적습니다.
+- 3차로, 2차로 직선: 도로, 갓길, 차로를 구분합니다. 로봇 주행 녹화 2개의 직선에서 차로 수를 틀린 적은 없고, 36%는 모른다고 했습니다.
 - 모퉁이, 교차로: 도로와 갓길만 구분합니다.
 - 차가 점선을 거의 다 가리면 차로를 모른다고 합니다.
 - 사고 차와 사람은 찾지 않습니다.
@@ -99,3 +102,13 @@ lane = next((n for n, p in msg["regions"].items() if n.startswith("lane_")
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest vision/tests/test_road_observation.py
 ```
+
+## 6. 모델 정보 (2027-01-02)
+
+SegFormer-B0입니다. SegFormer-B1, DeepLabV3-MobileNetV3와 같은 사진과 조건으로 비교해 골랐습니다.
+햇빛이 비친 바닥, 모퉁이, 짧은 길 사진을 더해 다시 학습했습니다.
+
+| 시험 사진 (학습에 쓰지 않음) | 도로 IoU | 갓길 IoU |
+|---|---|---|
+| 기존 20장 | 0.980 | 0.994 |
+| 새로 찍은 42장 | 0.972 (이전 모델 0.966) | 0.987 (이전 모델 0.981) |

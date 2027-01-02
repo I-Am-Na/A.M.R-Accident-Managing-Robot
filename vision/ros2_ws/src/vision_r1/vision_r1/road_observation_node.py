@@ -55,7 +55,7 @@ class RoadObservationNode(Node):
         super().__init__("road_observation_node", **kwargs)
         p = {k: self.declare_parameter(k, v).value for k, v in (
             ("robot_id", "R1"), ("camera_topic", "/oakd/rgb/image_raw/compressed"),
-            ("output_topic", "/robot1/vision/road_observation"), ("weights", ""), ("stale_seconds", 1.0))}
+            ("output_topic", "/robot1/vision/road_observation"), ("weights", ""), ("stale_seconds", 0.5))}
         self.robot_id, self.stale = p["robot_id"], p["stale_seconds"]
         if road is None:
             from vision_r1.road_perception import Road
