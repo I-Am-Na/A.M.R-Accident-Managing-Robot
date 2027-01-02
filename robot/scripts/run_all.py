@@ -4,7 +4,7 @@
 [파일 역할]    갓길 주행에 필요한 프로그램을 순서대로 한꺼번에 켜고, 한꺼번에 끈다.
 [소속 파트]    robot
 [핵심 로직]    1) 환경/중복 실행 검사 -> 2) (sim) Gazebo, (real) PC 탐색 서버
-               -> 3) 정지 도구 -> 4) (real) 도킹 중이면 자동으로 도크에서 나옴 -> 센서 확인
+               -> 3) 정지 도구 -> 4) (real) 도킹 중이면 자동으로 도크에서 나옴(정지하면 r까지 대기) -> 센서 확인
                -> 5) 위치 추정 + RViz(실기는 시작 위치 자동 지정) -> 6) 갓길 주행(준비 안 되면 재시작) + 카메라
                -> 7) 종료 시 정지 먼저
 [입출력 계약]  - Input : sim | real, 키보드 Enter(정지), p(순찰 후 도킹), r(정지 해제),
@@ -16,6 +16,10 @@
                amr_navigation, amr_gazebo
                실행: python3 robot/scripts/run_all.py sim   (또는 real)
                      가상 로봇을 바꾸려면 sim --robot robot11
+                     두 대를 간격 2m로 함께 순찰시키려면 sim --pair
+                     모서리를 멈추지 않고 곡선으로 돌게 하려면 --curve(한 대만)
+                     여러 바퀴를 돌고 도킹하게 하려면 --laps 3(한 대만)
+                     robot/models/road_seg가 있으면 갓길 인식 모델도 쓴다(끄려면 --no-seg)
 ===============================================================================
 """
 
@@ -35,7 +39,10 @@ GAZEBO = ROBOT_DIR / 'ros2_ws/src/amr_gazebo'
 SETUP = ROBOT_DIR / 'ros2_ws/install/setup.bash'
 SEMANTIC_MAP = ROBOT_DIR / 'maps/semantic_map.json'
 SLAM_MAP = ROBOT_DIR / 'maps/AMR_Map.yaml'
+# 빨간 선을 색으로 못 찾을 때 쓰는 모델. Git에 없으므로 없는 PC에서는 쓰지 않는다.
+SEG_MODEL = ROBOT_DIR / 'models/road_seg'
 FASTDDS_REAL = ROBOT_DIR / 'ros2_ws/src/amr_navigation/config/fastdds_real.xml'
+FASTDDS_PAIR = ROBOT_DIR / 'ros2_ws/src/amr_navigation/config/fastdds_sim_pair.xml'
 # PC 안의 탐색 서버 주소. 로봇의 탐색 서버만 쓰면 PC 프로그램끼리도 무선을 거쳐 서로를 찾아,
 # 6개만 켜도 25초 안에 못 찾았다(실기 측정). Nav2는 15개쯤이라 준비가 끝나지 않는다.
 LOCAL_DISCOVERY = ('127.0.0.1', '11899')
@@ -44,6 +51,8 @@ OPTIONAL = ('RViz', '카메라')
 # 보통 5초 안에 준비된다. 실제 로봇의 무선 지연을 고려해 여유를 둔 값이다.
 START_TIMEOUT = 40.0
 START_ATTEMPTS = 5
+# 정지 도구가 정지 확인을 거둬들일 때 내는 문구(stop_robot.py와 같아야 한다).
+STOP_LOST = ('다시 움직입니다', '정지를 확인할 수 없습니다')
 # 기록에 이 문구들이 모두 나와야 준비된 것으로 본다. (한 줄에 함께 있어야 하는 단어 묶음)
 LOCALIZATION_READY = [('lifecycle_manager_localization', 'Managed nodes are active')]
 NAV_READY = [('lifecycle_manager_navigation', 'Managed nodes are active'),
@@ -63,14 +72,30 @@ def say(text, end='\n'):
 class Runner:
     """자식 프로그램을 관리한다. 필수 프로그램이 죽으면 SystemExit으로 전체를 끝낸다."""
 
-    def __init__(self, mode, log_dir, sim_robot='robot3'):
-        """mode: 'sim' 또는 'real'. log_dir: 출력 기록 폴더. sim_robot: 움직일 가상 로봇."""
+    def __init__(self, mode, log_dir, sim_robot='robot3', pair=False, seg=True,
+                 curve=False, laps=0):
+        """
+        mode: 'sim' 또는 'real'. log_dir: 출력 기록 폴더. sim_robot: 움직일 가상 로봇.
+
+        pair: 가상 로봇 두 대를 함께 순찰시킨다. 이때 RViz와 카메라 창은 뒤 로봇(R2)의 것이다.
+        curve: 모서리에서 멈춰 도는 대신 곡선으로 돈다.
+        laps: 도킹하기 전에 도는 바퀴 수. 0이면 지도 파일의 값.
+        seg: 모델 폴더가 있으면 갓길 인식 모델을 보조로 쓴다.
+        """
         self.sim = mode == 'sim'
-        self.robot = sim_robot if self.sim else 'robot11'
+        self.pair = pair
+        self.curve = curve
+        self.laps = laps
+        self.seg_model = SEG_MODEL if seg and SEG_MODEL.is_dir() else ''
+        self.robot = 'robot11' if pair or not self.sim else sim_robot
+        # 정지, 순찰 요청, 준비 확인은 이 목록 전체에 한다.
+        self.robots = ['robot11', 'robot3'] if pair else [self.robot]
         self.log_dir = log_dir
         self.programs = {}
         self.nav_ready = False
         self.patrol_call = None
+        self.undock_call = None
+        self.closing = False
         self.log_offset = 0
         self.stop_ready = False
         self.stop_requested = False
@@ -90,6 +115,10 @@ class Runner:
             # 가상 로봇 명령이 실제 네트워크로 나가지 않게 격리됐는지 매번 확인한다.
             setup = [f'source {shlex.quote(str(GAZEBO / "sim_env.sh"))}', *setup,
                      '[ "$ROS_DOMAIN_ID" = 81 ]', '[ -z "$ROS_DISCOVERY_SERVER" ]']
+            if self.pair:
+                # 두 대면 프로그램이 많아 기본 설정으로는 정지·순찰 요청이 닿지 않을 수 있다.
+                profile = shlex.quote(str(FASTDDS_PAIR))
+                setup.append(f'export FASTRTPS_DEFAULT_PROFILES_FILE={profile}')
         else:
             # 첫 자리(0번)에 PC 서버를 더한다. 로봇 쪽은 원래 설정된 서버로 계속 찾는다.
             servers = os.environ.get('ROS_DISCOVERY_SERVER', '').split(';')
@@ -134,7 +163,7 @@ class Runner:
         """정지 도구를 켜고 로봇과 연결될 때까지 기다린다(연결 실패 시 스스로 종료함)."""
         self.stop_ready = self.stop_requested = self.stop_confirmed = False
         self.programs['정지 도구'] = self.spawn(
-            ['python3', '-u', SCRIPTS / 'stop_robot.py', self.robot],
+            ['python3', '-u', SCRIPTS / 'stop_robot.py', *self.robots],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         while not self.stop_ready:
             self.pump()
@@ -148,21 +177,35 @@ class Runner:
         tool = self.programs.get('정지 도구')
         if tool and tool.poll() is None and not self.stop_requested:
             self.stop_requested = True
-            # 정지 직전에 누른 순찰 요청이 뒤늦게 도착해 출발시키는 일을 막는다.
-            if self.patrol_call:
-                kill_group(self.patrol_call, signal.SIGKILL)
-            os.write(tool.stdin.fileno(), b'\n')
+            try:
+                os.write(tool.stdin.fileno(), b'\n')
+            except BrokenPipeError:
+                # 방금 꺼진 경우다. 여기서 죽지 않아야 나머지 종료 절차가 이어진다.
+                say('[주의] 정지 도구가 꺼져 정지 명령을 보내지 못했습니다. 로봇을 직접 멈추세요.')
+            # 정지 직전에 누른 순찰·언도킹 요청이 뒤늦게 도착해 출발시키는 일을 막는다. 이미
+            # 시작된 언도킹은 정지 도구가 취소한다.
+            self.kill_calls()
+
+    def kill_calls(self):
+        """로봇을 움직이게 하는 요청(순찰, 언도킹)을 보내는 중이면 끊는다."""
+        for call in (self.patrol_call, self.undock_call):
+            if call:
+                kill_group(call, signal.SIGKILL)
 
     def request_patrol(self):
         """순찰을 요청한다. 결과는 주행 노드의 기록으로 화면에 나온다."""
-        if not self.nav_ready:
+        # 정지를 푸는 동안에는 새 정지 도구가 아직 연결 전이라, 출발하면 멈출 수 없다.
+        if not (self.nav_ready and self.stop_ready):
             say('아직 준비 중입니다. 준비 완료가 나온 뒤에 누르세요.')
         elif self.stop_requested:
             say('정지 중입니다. r + Enter로 정지를 푼 뒤에 누르세요.')
         elif self.patrol_call is None or self.patrol_call.poll() is not None:
-            start = ('timeout 10 ros2 service call '
-                     f'/{self.robot}/patrol_and_deploy_node/start_patrol '
-                     'std_srvs/srv/Trigger >/dev/null 2>&1')
+            # 두 대면 뒤 로봇부터 부른다. 앞 로봇이 나아갈 때까지 스스로 기다리므로 안전하다.
+            # 뒤 로봇이 거부하면 앞 로봇 혼자 출발하지 않게 성공했을 때만 이어서 부른다.
+            start = ' && '.join(
+                'timeout 10 ros2 service call '
+                f'/{robot}/patrol_and_deploy_node/start_patrol '
+                'std_srvs/srv/Trigger 2>/dev/null | grep -q success=True' for robot in self.robots)
             if not self.sim:
                 # 한 바퀴를 돌면 도킹하므로, 다시 순찰하려면 도크에서 먼저 나와야 한다.
                 undock = shlex.join(['python3', '-u', str(SCRIPTS / 'undock.py'), self.robot])
@@ -179,7 +222,9 @@ class Runner:
         self.log_offset += len(data)
         for line in data.decode(errors='replace').splitlines():
             if 'patrol_and_deploy_node]: ' in line:
-                say('[주행] ' + line.split('patrol_and_deploy_node]: ', 1)[1])
+                name = next((robot for robot in self.robots if f'[{robot}.' in line), '')
+                label = f'[{name}] ' if self.pair else '[주행] '
+                say(label + line.split('patrol_and_deploy_node]: ', 1)[1])
             elif 'line_tracker_node' in line and 'process has died' in line:
                 say('[알림] 카메라 위치 보정이 꺼졌습니다. 직선에서 선과의 거리를 맞추지 않습니다.')
             elif 'line_tracker_node]: ' in line and '[WARN]' in line:
@@ -201,10 +246,13 @@ class Runner:
                 data = b''
             if not data:
                 self._stdin_open = False
+            elif self.closing:
+                pass  # 종료 중에 r이나 p로 정지가 풀리거나 다시 출발하면 안 된다.
             elif data.strip() == b'r' and self.stop_requested:
                 self.terminate('정지 도구')
                 self.start_stop_tool()
-                say('정지를 풀었습니다. 새 목표를 찍거나 p를 누르면 다시 움직입니다.')
+                say('정지를 풀었습니다.' + (
+                    ' 새 목표를 찍거나 p를 누르면 다시 움직입니다.' if self.nav_ready else ''))
                 return
             elif data.strip() == b'p':
                 self.request_patrol()
@@ -214,7 +262,10 @@ class Runner:
             text = os.read(tool.stdout.fileno(), 4096).decode(errors='replace')
             say(text, end='')
             self.stop_ready |= '준비됨' in text
-            self.stop_confirmed |= '멈춤 확인' in text
+            # 한 번에 여러 줄이 올 수 있어 마지막에 나온 쪽을 최신 상태로 본다.
+            stopped, lost = text.rfind('멈춤 확인'), max(map(text.rfind, STOP_LOST))
+            if stopped != lost:
+                self.stop_confirmed = stopped > lost
         if self.nav_ready:
             self.show_nav_log()
         for name, program in list(self.programs.items()):
@@ -241,15 +292,27 @@ class Runner:
             kill_group(probe, signal.SIGKILL)
 
     def undock(self):
-        """도킹 중이면 도크에서 나온다(실기 전용). 이미 나와 있으면 움직이지 않는다."""
-        tool = self.spawn(['python3', '-u', SCRIPTS / 'undock.py', self.robot],
-                          stdin=subprocess.DEVNULL)
-        try:
-            while tool.poll() is None:
+        """
+        도킹 중이면 도크에서 나온다(실기 전용). 이미 나와 있으면 움직이지 않는다.
+
+        도중에 정지하면 시작을 끝내지 않고 기다린다. 다른 때의 정지와 똑같이 r + Enter로 풀면
+        3초 예고부터 다시 한다. 정지가 아닌 이유로 실패하면 SystemExit으로 끝낸다.
+        """
+        while True:
+            self.undock_call = self.spawn(
+                ['python3', '-u', SCRIPTS / 'undock.py', self.robot], stdin=subprocess.DEVNULL)
+            try:
+                while self.undock_call.poll() is None and not self.stop_requested:
+                    self.pump()
+            finally:
+                kill_group(self.undock_call, signal.SIGKILL)
+            code, self.undock_call = self.undock_call.wait(), None
+            if not self.stop_requested:
+                break
+            say('도크에서 나오는 것을 멈췄습니다. r + Enter = 이어서 시작 | Ctrl+C = 전체 종료')
+            while self.stop_requested:
                 self.pump()
-        finally:
-            kill_group(tool, signal.SIGKILL)
-        if tool.returncode != 0:
+        if code != 0:
             raise SystemExit('도크에서 나오지 못해 끝냅니다. 로봇 상태를 확인하고 다시 실행하세요.')
 
     def set_initial_pose(self):
@@ -289,8 +352,8 @@ class Runner:
             kill_group(probe, signal.SIGKILL)
         if probe.returncode != 0:
             raise SystemExit('ROS 환경을 적용하지 못했습니다. 빌드와 ROS 설치를 확인하세요.')
-        found = [n for n in nodes
-                 if n in (f'/{self.robot}/amcl', f'/{self.robot}/controller_server')]
+        found = [n for n in nodes for robot in self.robots
+                 if n in (f'/{robot}/amcl', f'/{robot}/controller_server')]
         if found:
             raise SystemExit(f'이미 실행 중입니다: {", ".join(found)}. 먼저 끄고 다시 실행하세요.')
 
@@ -319,7 +382,8 @@ class Runner:
                 f'namespace:={self.robot}', clock)
         if self.sim:
             self.start(*rviz)
-            nav = ('sim_shoulder.launch.py', f'robot:={self.robot}')
+            nav = (('sim_pair.launch.py',) if self.pair else
+                   ('sim_shoulder.launch.py', f'robot:={self.robot}'))
         else:
             self.start_until_ready(
                 '위치 추정', LOCALIZATION_READY, 'ros2', 'launch', 'turtlebot4_navigation',
@@ -327,13 +391,20 @@ class Runner:
             self.start(*rviz)
             self.set_initial_pose()
             nav = ('shoulder_keepout.launch.py', f'namespace:={self.robot}')
-        self.start_until_ready('갓길 주행', NAV_READY, 'ros2', 'launch', 'amr_navigation', *nav,
-                               f'semantic_map:={SEMANTIC_MAP}')
+        ready = [(f'[{robot}.{name}', text) for robot in self.robots for name, text in NAV_READY]
+        # 빈 값('seg_model:=')을 넘기면 launch가 오류로 켜지지 않는다.
+        seg = (f'seg_model:={self.seg_model}',) if self.seg_model else ()
+        self.start_until_ready('갓길 주행', ready, 'ros2', 'launch', 'amr_navigation', *nav,
+                               f'semantic_map:={SEMANTIC_MAP}', *seg,
+                               f'curve_corners:={str(self.curve).lower()}',
+                               *([f'patrol_laps:={self.laps}'] if self.laps else []))
         if camera:
             topic = ['--topic', 'rgbd_camera/image'] if self.sim else []
             self.start('카메라', 'python3', SCRIPTS / 'view_red_line.py', self.robot, *topic)
         self.nav_ready = True
-        say("\n준비 완료. RViz의 'Publish Point'로 갓길 안을 클릭하면 이동합니다.\n"
+        say('\n준비 완료. ' + ('두 대가 간격 2m로 순찰합니다. 앞 = robot3(R1), 뒤 = robot11(R2)\n'
+                           if self.pair else
+                           "RViz의 'Publish Point'로 갓길 안을 클릭하면 이동합니다.\n") +
             '  p + Enter = 갓길 한 바퀴 순찰 후 도킹(도킹 중이면 자동으로 나와서 출발)\n'
             '  Enter = 정지 | 정지 후 r + Enter = 정지 해제 | Ctrl+C = 전체 종료\n')
         while True:
@@ -361,24 +432,31 @@ class Runner:
 
     def shutdown(self):
         """정지 -> 주행 프로그램 종료 -> 정지 도구 종료 순서로 끝낸다."""
+        # 정지를 보내기 전에 켜야, 아래에서 기다리는 동안 눌린 r이나 p가 무시된다.
+        self.closing = True
         say('\n정지 후 종료하는 중')
-        if self.patrol_call:
-            kill_group(self.patrol_call, signal.SIGKILL)
-        if self.stop_ready:
-            self.request_stop()
-            deadline = time.monotonic() + 2
-            while not self.stop_confirmed and time.monotonic() < deadline:
-                try:
-                    self.pump()
-                except SystemExit as error:
-                    say(error)
-            if not self.stop_confirmed:
-                say('[주의] 정지를 확인하지 못했습니다. 로봇을 직접 확인하세요.')
-        # 정지 도구는 Nav2가 완전히 꺼질 때까지 속도 0을 보내야 하므로 뒤로 미룬다.
-        last = [n for n in ('정지 도구', 'Gazebo', '탐색 서버') if n in self.programs]
-        for name in [n for n in reversed(self.programs) if n not in last] + last:
-            self.terminate(name)
-        say('모두 종료했습니다.')
+        try:
+            self.kill_calls()
+            if self.stop_ready:
+                self.request_stop()
+                deadline = time.monotonic() + 2
+                while True:
+                    # 이미 정지 중이었어도 한 번은 읽어, 그사이 다시 움직였는지 확인한다.
+                    try:
+                        self.pump()
+                    except SystemExit as error:
+                        say(error)
+                    if self.stop_confirmed or time.monotonic() >= deadline:
+                        break
+                if not self.stop_confirmed:
+                    say('[주의] 정지를 확인하지 못했습니다. 로봇을 직접 확인하세요.')
+        finally:
+            # 정지 과정에서 어떤 오류가 나도 주행 프로그램이 혼자 남아 돌면 안 된다.
+            # 정지 도구는 Nav2가 완전히 꺼질 때까지 속도 0을 보내야 하므로 뒤로 미룬다.
+            last = [n for n in ('정지 도구', 'Gazebo', '탐색 서버') if n in self.programs]
+            for name in [n for n in reversed(self.programs) if n not in last] + last:
+                self.terminate(name)
+            say('모두 종료했습니다.')
 
 
 def kill_group(program, sig):
@@ -395,9 +473,25 @@ def main():
     parser.add_argument('mode', choices=['sim', 'real'], help='sim = Gazebo, real = 실제 AMR 2')
     parser.add_argument('--robot', choices=['robot3', 'robot11'], default='robot3',
                         help='sim에서 움직일 가상 로봇(기본 robot3). real은 항상 robot11')
+    parser.add_argument('--pair', action='store_true',
+                        help='sim에서 두 대를 간격 2m로 함께 순찰시킨다')
     parser.add_argument('--headless', action='store_true', help='sim에서 Gazebo 3D 창을 끈다')
     parser.add_argument('--no-camera', action='store_true', help='카메라 창을 띄우지 않는다')
+    parser.add_argument('--no-seg', action='store_true', help='갓길 인식 모델을 쓰지 않는다')
+    parser.add_argument('--curve', action='store_true',
+                        help='모서리에서 멈춰 도는 대신 곡선으로 돈다(시험 중)')
+    parser.add_argument('--laps', type=int, default=0,
+                        help='도킹하기 전에 도는 바퀴 수(기본은 semantic_map.json의 값)')
     args = parser.parse_args()
+    if args.laps < 0 or (args.laps and args.pair):
+        sys.exit('--laps는 1 이상이어야 하고, --pair와 함께 쓸 수 없습니다.')
+    if args.pair and args.mode == 'real':
+        # 두 PC의 ROS 도메인이 달라(계약서 1.1) 서로의 위치를 직접 받을 수 없다.
+        sys.exit('--pair는 아직 sim에서만 됩니다. 실기는 PC 3가 상대 위치를 전달해 줘야 합니다.')
+    if args.pair and args.curve:
+        # 간격을 맞추느라 모서리 도중에 서면 곡선을 다시 시작하다 벽에 막혀, 멈춰 도는 것보다
+        # 느렸다(Gazebo 한 바퀴 127초 -> 144초, 실패 3번).
+        sys.exit('--curve는 아직 한 대 순찰에서만 됩니다. --pair와 함께 쓸 수 없습니다.')
     if not SETUP.exists():
         sys.exit('빌드가 필요합니다: cd robot/ros2_ws && colcon build')
     # R2의 도메인은 4로 고정(계약서). 시뮬레이션 터미널에서 real을 켜는 실수를 막는다.
@@ -414,7 +508,8 @@ def main():
     # 터미널 창을 닫아도(SIGHUP) 로봇을 세우고 끝낸다.
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGHUP, interrupt)
-    runner = Runner(args.mode, log_dir, args.robot)
+    runner = Runner(args.mode, log_dir, args.robot, args.pair, not args.no_seg, args.curve,
+                    args.laps)
     try:
         runner.run(args.headless, not args.no_camera)
     except KeyboardInterrupt:

@@ -11,8 +11,9 @@
 import math
 
 from amr_navigation.line_tracker_node import (
-    combine, is_aligned, match_line, MAX_TURN_STILL, relative)
-from amr_navigation.red_line import measure_left_line
+    can_leave, combine, is_aligned, match_line, MAX_TURN_STILL, relative)
+from amr_navigation.red_line import measure_left_boundary, measure_left_line
+from amr_navigation.road_seg import ROAD, SHOULDER
 import cv2
 import numpy as np
 import pytest
@@ -111,3 +112,62 @@ def test_aligned_result_fits_in_message(distance, expected):
 def test_rejects_unlikely_match(pose, measured):
     """지도의 선과 맞지 않는 측정으로 위치를 옮기면 안 된다."""
     assert match_line(pose, measured, LINES) is None
+
+
+def to_scores(labels, sure=0.99):
+    """번호 영상을, 그 종류의 확률이 sure인 확률 배열로 바꾼다."""
+    return np.where(np.arange(3)[:, None, None] == labels, sure, (1 - sure) / 2)
+
+
+def draw_labels(distance, angle):
+    """왼쪽 distance(m), 방향 angle(rad)인 선의 왼쪽은 도로, 오른쪽은 갓길인 번호 영상."""
+    along = np.array([math.cos(angle), math.sin(angle)])
+    left = np.array([-along[1], along[0]])
+    # 모델의 경계는 폭 2cm 테이프의 갓길 쪽 가장자리에 생긴다.
+    ends = np.array([left * (distance - 0.01) + along * far for far in (0.35, 3.0)])
+    points = (np.column_stack([ends, np.zeros(2)]) - POSITION) @ ROTATION @ MATRIX.T
+    (u1, v1), (u2, v2) = points[:, :2] / points[:, 2:]
+    rows, columns = np.mgrid[0:480, 0:640]
+    labels = np.where(columns < u1 + (rows - v1) * (u2 - u1) / (v2 - v1), ROAD, SHOULDER)
+    labels[rows < v2] = 0
+    return labels.astype(np.uint8)
+
+
+@pytest.mark.parametrize('distance, angle', [(0.3, 0.0), (0.2, 0.08), (0.45, -0.08)])
+def test_boundary_matches_tape_center(distance, angle):
+    """모델 경계로 재도 빨간색으로 잴 때처럼 테이프 가운데까지의 거리가 나와야 한다."""
+    measured = measure_left_boundary(
+        to_scores(draw_labels(distance, angle)), MATRIX, np.zeros(5), ROTATION, POSITION)
+    assert measured[0] == pytest.approx(distance, abs=0.01)
+    assert measured[1] == pytest.approx(angle, abs=math.radians(1))
+
+
+def test_boundary_ignores_wrong_side_and_gaps():
+    """오른쪽이 도로이거나, 다른 로봇이 경계를 가렸거나, 갓길만 보이면 재지 않아야 한다."""
+    labels = draw_labels(0.3, 0.0)
+    swapped = np.choose(labels, [0, SHOULDER, ROAD]).astype(np.uint8)
+    covered = cv2.morphologyEx(labels, cv2.MORPH_GRADIENT, np.ones((9, 9), np.uint8))
+    covered = np.where(covered > 0, 0, labels).astype(np.uint8)
+    for bad in (swapped, covered, np.full_like(labels, SHOULDER)):
+        assert measure_left_boundary(
+            to_scores(bad), MATRIX, np.zeros(5), ROTATION, POSITION) is None
+
+
+def test_boundary_ignores_unsure_model():
+    """모델이 확신하지 못하는 경계로 위치를 고치면 안 된다."""
+    scores = to_scores(draw_labels(0.3, 0.0), sure=0.8)
+    assert measure_left_boundary(scores, MATRIX, np.zeros(5), ROTATION, POSITION) is None
+
+
+@pytest.mark.parametrize('shift, degrees, still, correctable, expected', [
+    (0.01, 1, False, False, True),   # 이미 맞다
+    (0.06, -7, True, True, True),    # 조금 어긋나 방금 고쳤다
+    (0.04, -7, True, False, False),  # 고칠 수 없으면 맞을 때까지 기다린다
+    (0.04, -7, False, True, False),  # 아직 움직이는 중이면 측정을 다 믿지 않는다
+    (0.10, 0, True, True, False),    # 많이 어긋났으면 고쳐진 것을 확인한다
+    (0.00, 12, True, True, False),
+])
+def test_leaves_corner_without_second_look(shift, degrees, still, correctable, expected):
+    """모서리에서는 조금 어긋난 것만 다시 재지 않고 출발시켜야 한다."""
+    result = can_leave((shift, np.radians(degrees), 0.0), still, correctable)
+    assert result is expected

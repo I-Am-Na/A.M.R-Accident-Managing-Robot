@@ -16,13 +16,14 @@ import time
 from amr_navigation.line_tracker_node import LineTrackerNode
 from geometry_msgs.msg import PoseWithCovarianceStamped, TransformStamped
 from nav2_msgs.srv import SetInitialPose
+import numpy as np
 import pytest
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import CameraInfo, Image
-from test_line_tracker import draw, MATRIX
+from test_line_tracker import draw, draw_labels, MATRIX, POSITION, ROTATION, to_scores
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
 
@@ -97,3 +98,67 @@ def test_sparse_images_correct_amcl(tmp_path, context):
     assert fixed.position.x == pytest.approx(2.0, abs=0.01)
     assert fixed.position.y == pytest.approx(-0.30, abs=0.015)
     assert 2 * math.atan2(fixed.orientation.z, fixed.orientation.w) == pytest.approx(0, abs=0.02)
+
+
+@pytest.mark.parametrize('camera, info', [
+    ('image', '/robot11/camera_info'),
+    ('image/compressed', '/robot11/camera_info'),
+    ('/image', '/camera_info'),
+    ('oakd/rgb/image_raw/compressed', '/robot11/oakd/rgb/camera_info'),
+])
+def test_camera_info_topic(tmp_path, context, camera, info):
+    """상대 이름에는 네임스페이스가 붙고, 절대 이름은 그대로여야 한다."""
+    path = tmp_path / 'semantic_map.json'
+    path.write_text(json.dumps({'shoulder': {'red_lines': [[[0, 0], [6, 0]]]}}))
+    tracker = LineTrackerNode(context=context, namespace='robot11', parameter_overrides=[
+        Parameter('semantic_map', value=str(path)), Parameter('camera_topic', value=camera)])
+    topics = [s.topic_name for s in tracker.subscriptions]
+    tracker.destroy_node()
+    assert info in topics
+
+
+@pytest.fixture
+def tracker(context):
+    """모델 자리에 가짜를 넣을 노드."""
+    tracker = LineTrackerNode(context=context)
+    yield tracker
+    tracker.destroy_node()
+
+
+class FakeSegmenter:
+    """부른 횟수를 세고, 정한 확률 배열을 주거나 오류를 낸다."""
+
+    def __init__(self, error=None):
+        self.calls, self.error = 0, error
+
+    def segment(self, bgr):
+        """GPU 메모리 부족처럼 도중에 실패하는 경우도 흉내 낸다."""
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return to_scores(draw_labels(0.3, 0.0))
+
+
+CAMERA = (MATRIX, np.zeros(5), ROTATION, POSITION)
+BLANK = np.full((480, 640, 3), 110, np.uint8)
+
+
+def test_model_is_used_only_when_color_fails(tracker):
+    """빨간 선이 보이면 모델을 부르지 않고, 안 보이면 초당 5번까지만 부른다."""
+    tracker._segmenter = FakeSegmenter()
+    assert tracker._measure(draw(0.3, 0.0), *CAMERA)[1] is False
+    assert tracker._segmenter.calls == 0
+    measured, by_model = tracker._measure(BLANK, *CAMERA)
+    assert by_model and measured[0] == pytest.approx(0.3, abs=0.01)
+    assert tracker._measure(BLANK, *CAMERA) == (None, False)
+    assert tracker._segmenter.calls == 1
+
+
+def test_model_failure_turns_it_off(tracker, tmp_path):
+    """모델이 없거나 도중에 실패해도 노드는 죽지 않고 빨간색만으로 계속해야 한다."""
+    assert tracker._load_segmenter('') is None
+    assert tracker._load_segmenter(str(tmp_path)) is None
+    tracker._segmenter = FakeSegmenter(RuntimeError('out of memory'))
+    assert tracker._measure(BLANK, *CAMERA) == (None, False)
+    assert tracker._segmenter is None
+    assert tracker._measure(draw(0.3, 0.0), *CAMERA)[0] is not None

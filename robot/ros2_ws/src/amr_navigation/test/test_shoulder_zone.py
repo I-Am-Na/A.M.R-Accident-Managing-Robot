@@ -11,7 +11,8 @@
 import json
 
 from amr_navigation.shoulder_zone import (
-    load_patrol_plan, load_shoulder_zone, ShoulderZoneError, write_keepout_mask)
+    load_patrol_plan, load_shoulder_zone, ROBOT_RADIUS, ShoulderZone, ShoulderZoneError,
+    write_keepout_mask)
 import numpy as np
 from PIL import Image
 import pytest
@@ -53,6 +54,26 @@ def test_goal_near_line_does_not_fit(tmp_path):
     assert zone.fits_robot(1.0, 0.42)
     assert zone.contains(1.0, 0.72)
     assert not zone.fits_robot(1.0, 0.72)
+
+
+def test_clearance_is_measured_to_cell_border():
+    """금지 칸의 중심이 아니라 테두리까지, 칸 안에서의 좌표까지 반영해 재야 한다."""
+    allowed = np.ones((40, 40), dtype=bool)
+    allowed[20:, :] = False  # y=1.0부터 금지
+    zone = ShoulderZone(allowed, 0.05, (0.0, 0.0))
+    assert zone.fits_robot(1.0, 1.0 - ROBOT_RADIUS - 0.002)
+    assert not zone.fits_robot(1.0, 1.0 - ROBOT_RADIUS + 0.002)
+    # 지도 바깥(x<0)도 금지다.
+    assert zone.fits_robot(ROBOT_RADIUS + 0.002, 0.5)
+    assert not zone.fits_robot(ROBOT_RADIUS - 0.002, 0.5)
+
+
+@pytest.mark.parametrize('cells, expected', [(7, False), (9, True)])
+def test_room_for_robot(cells, expected):
+    """폭 35cm(지름 37.8cm보다 좁음)는 막고 45cm는 통과시켜야 한다."""
+    allowed = np.zeros((20, 60), dtype=bool)
+    allowed[5:5 + cells] = True
+    assert ShoulderZone(allowed, 0.05, (0.0, 0.0)).has_room_for_robot() is expected
 
 
 @pytest.mark.parametrize('options, message', [
