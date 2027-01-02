@@ -40,9 +40,12 @@ class ScanMatcher:
     """SLAM 지도 하나에 대해 라이다 점의 위치를 찾는다."""
 
     def __init__(self, map_yaml):
-        """map_yaml: map_server 형식 지도(yaml) 경로."""
+        """map_yaml: map_server 형식 지도(yaml) 경로. 회전된 지도면 ScanMatchError."""
         path = Path(map_yaml)
         info = yaml.safe_load(path.read_text(encoding='utf-8'))
+        # 원점 회전은 계산에 넣지 않으므로, 무시하고 틀린 위치를 내는 대신 거부한다.
+        if abs(info['origin'][2]) > 1e-6:
+            raise ScanMatchError('회전된 지도(origin yaw != 0)는 지원하지 않습니다.')
         with Image.open(path.parent / info['image']) as image:
             gray = np.flipud(np.asarray(image.convert('L'), dtype=float)) / 255
         dark = gray if info.get('negate', 0) else 1 - gray

@@ -41,8 +41,14 @@ FIT_TOLERANCE = 0.01
 def to_bgr(msg):
     """영상 메시지를 BGR 배열로 바꾼다. 깨진 프레임이나 모르는 형식이면 None."""
     if isinstance(msg, CompressedImage):
+        if not msg.data:  # imdecode는 빈 데이터에서 None 대신 예외를 낸다.
+            return None
         return cv2.imdecode(np.frombuffer(msg.data, np.uint8), cv2.IMREAD_COLOR)
     if msg.encoding not in ('rgb8', 'bgr8'):
+        return None
+    # 무선에서 잘린 프레임 한 장 때문에 노드가 죽으면 주행 내내 보정을 못 하므로 건너뛴다.
+    if (not msg.height or not msg.width or msg.step < msg.width * 3
+            or len(msg.data) != msg.height * msg.step):
         return None
     rows = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.step)
     frame = rows[:, :msg.width * 3].reshape(msg.height, msg.width, 3)
