@@ -2,8 +2,9 @@
 ===============================================================================
 [파일 역할]    evac_evade_node의 ROS 2 통신 통합 테스트 (로봇·Vision 없이 실행)
 [소속 파트]    robot
-[핵심 로직]    가짜 메시지로 WARN(출발) -> EVAC(사이렌) -> 종료/정지를 검증
-[입출력 계약]  - Input : /amr/ws_command, /amr/mission_ack, evac_assessment
+[핵심 로직]    가짜 메시지로 WARN(출발) -> EVAC(사이렌, 대피 계속) -> 도착 후 인원 확인
+               -> 종료/정지를 검증
+[입출력 계약]  - Input : /amr/ws_command, /amr/mission_ack, evac_assessment, /amr/evac_move_result
                - Output: /cmd_audio, /amr/evac_move, mission_ack(EVADE)
 [의존성/참고]  rclpy, pytest / 시나리오 S-03·S-04·S-07. 실제 로봇과 다른 도메인 사용
 ===============================================================================
@@ -35,6 +36,7 @@ class World(Node):
         self.command = self.create_publisher(String, '/amr/ws_command', 10)
         self.ack = self.create_publisher(String, '/amr/mission_ack', 10)
         self.vision = self.create_publisher(String, '/robot1/vision/evac_assessment', 10)
+        self.result = self.create_publisher(String, '/amr/evac_move_result', 10)
         self.create_subscription(AudioNoteVector, '/cmd_audio', self._on_audio, 10)
         self.create_subscription(String, '/amr/mission_ack', self._on_ack, 10)
         self.create_subscription(
@@ -57,9 +59,14 @@ class World(Node):
         self.send(self.ack, type='mission_ack', event_id=EVT, robot_id='R1',
                   mission='DISPATCH_EMERGENCY', status='ARRIVED')
 
-    def see(self, safe=True):
-        self.send(self.vision, event_id=EVT, person_count=2, is_unknown=False,
+    def see(self, safe=True, count=2):
+        self.send(self.vision, event_id=EVT, person_count=count, is_unknown=False,
                   evac_path_safe=safe, timestamp=datetime.now().astimezone().isoformat())
+
+    def arrive(self):
+        """주행 노드가 안전지대에 도착해 사람 쪽으로 돌아섰다고 보고한다."""
+        self.send(self.result, type='evac_move_result', event_id=EVT, robot_id='R1',
+                  status='ARRIVED', detail='arrived')
 
 
 def wait(condition, timeout=3.0):
@@ -84,6 +91,7 @@ def world():
     assert wait(lambda: node._move_pub.get_subscription_count()
                 and fake.command.get_subscription_count()
                 and fake.vision.get_subscription_count()
+                and fake.result.get_subscription_count()
                 and node._audio_pub.get_subscription_count()
                 and node._ack_pub.get_subscription_count() == 2, 10.0)
     yield fake
@@ -102,17 +110,21 @@ def start_guide(world):
     assert wait(lambda: world.sounds == [Sound.GUIDE] and world.moves == ['START'])
 
 
-def test_guide_move_then_siren_then_close(world):
+def test_guide_move_then_siren_then_arrive_then_close(world):
     start_guide(world)
     sent = time.time()
     world.send(world.command, type='evade_command', event_id=EVT)
     assert wait(lambda: Sound.SIREN in world.sounds, 0.5)
     print(f'evade -> siren {1000 * (time.time() - sent):.0f} ms')
-    assert wait(lambda: ('ACCEPTED', 'siren_on_rechecking') in world.acks)
-    world.see()
-    assert wait(lambda: world.moves == ['START', 'START'])
+    assert wait(lambda: ('ACCEPTED', 'siren_on_evacuating') in world.acks)
+    world.see(safe=False)  # 대피 중에는 Vision 결과로 멈추지 않는다
     count = len(world.sounds)
     assert wait(lambda: len(world.sounds) > count)  # 이동 중에도 사이렌 유지
+    assert world.moves == ['START']
+    world.arrive()
+    time.sleep(0.2)
+    world.see()
+    assert wait(lambda: ('ARRIVED', 'all_present') in world.acks)
     world.send(world.command, type='return_dock', event_id=EVT)
     time.sleep(0.2)
     count = len(world.sounds)
@@ -129,13 +141,13 @@ def test_unsafe_path_stops_move_and_sound(world):
     assert world.sounds == [Sound.GUIDE]
 
 
-def test_no_recheck_reports_failure_and_stops(world):
+def test_evade_keeps_moving_without_recheck(world):
     start_guide(world)
     world.send(world.command, type='evade_command', event_id=EVT)
-    sent = time.time()
-    assert wait(lambda: ('FAILED', 'recheck_timeout') in world.acks)
-    assert 1.4 < time.time() - sent < 1.8
-    assert wait(lambda: world.moves == ['START', 'STOP'])
+    assert wait(lambda: ('ACCEPTED', 'siren_on_evacuating') in world.acks)
+    time.sleep(2.0)  # 예전 1.5초 재확인 제한을 넘겨도 멈추거나 실패하지 않는다
+    assert world.moves == ['START']
+    assert not any(status == 'FAILED' for status, _ in world.acks)
 
 
 def test_safe_hold_stops_move(world):
